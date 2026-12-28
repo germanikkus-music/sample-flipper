@@ -199,6 +199,11 @@ again. After that a double-click works.
    It works on your phone too. Audio never leaves the device; everything runs
    in the browser.
 
+## Releasing a change
+
+Raise the version in `index.html`: the number next to Germanikkus and every
+`?v=`. Browsers keep the old scripts for up to 10 minutes otherwise.
+
 ## Notes and limits
 
 - The `.xpm` follows the layout of Akai's own drum kits (file version 2.1, the

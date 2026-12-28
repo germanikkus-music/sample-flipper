@@ -69,6 +69,8 @@
     }, function () { throw new Error('MIDI is blocked. Allow MIDI for this page in Chrome.'); });
   };
 
+  SF.midiConnected = function () { return !!access; };
+
   // True when the page was already allowed to use MIDI, so it can connect by itself.
   SF.midiAllowed = function () {
     if (!navigator.requestMIDIAccess || !navigator.permissions) return Promise.resolve(false);

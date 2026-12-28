@@ -2114,7 +2114,16 @@
   // (it forgets the answer for a page opened from a file, or allowed just once).
   let usedMidi = false;
   try { usedMidi = !!localStorage.getItem('sf.midi'); } catch (e) { /* private mode */ }
-  SF.midiAllowed().then(function (yes) { if (yes || usedMidi) connectMidi().catch(function () { /* the button still works */ }); });
+  // Chrome can ignore a request made before you touch the page, so the first
+  // click or key tries once more.
+  const retryMidi = function (e) {
+    window.removeEventListener('pointerup', retryMidi, true);
+    window.removeEventListener('keydown', retryMidi, true);
+    if ((usedMidi || sync.on) && !SF.midiConnected() && e.target !== $('midiBtn')) connectMidi().catch(function () { /* the button still works */ });
+  };
+  window.addEventListener('pointerup', retryMidi, true);
+  window.addEventListener('keydown', retryMidi, true);
+  SF.midiAllowed().then(function (yes) { if (yes || usedMidi || sync.on) connectMidi().catch(function () { /* the button still works */ }); });
 
   // Projects.
   $('projBtn').addEventListener('click', function () {
