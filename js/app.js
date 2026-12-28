@@ -403,7 +403,7 @@
         if (has) {
           btn.addEventListener('pointerdown', function (e) {
             e.preventDefault();
-            hitPad(i, { ms: e.timeStamp });
+            hitBoth(i, { vel: 1, ms: e.timeStamp });
           });
         }
         el.appendChild(btn);
@@ -998,8 +998,7 @@
       } catch (e) { /* already stopped */ }
     }
     S.voices = [];
-    S.drumVoices.forEach(function (v) { if (v.end > ctx.currentTime) SF.Drums.stop(v, Math.max(v.start, ctx.currentTime)); });
-    S.drumVoices = [];
+    hushDrums();
     seq.queue = [];
     markStep(-1);
     if (seq.withBeat && !keepBeat) beatStop();
@@ -1217,14 +1216,31 @@
 
   let lastDrum = 0;
 
+  function hushDrums() {
+    const now = SF.getContext().currentTime;
+    S.drumVoices.forEach(function (v) { if (v.end > now) SF.Drums.stop(v, Math.max(v.start, now)); });
+    S.drumVoices = [];
+  }
+
   function playDrum(pad, vel) {
     const ctx = SF.getContext();
     SF.Drums.play(ctx, SF.drumBus, S.drums, pad, ctx.currentTime, vel, S.drumVoices);
   }
 
-  // A hit on the Launchpad's bottom-left block: your drum, on top of the chop.
+  // A chop with your drum on top, for every pad that isn't on a Launchpad.
+  function hitBoth(i, o) {
+    hitDrum(i % 16, o);
+    hitPad(i, o);
+  }
+
+  let toldOff = false;
   function hitDrum(pad, o) {
-    if (!S.drums || !S.drumsOn || !S.drums.slices[pad]) return;
+    if (!S.drums || !S.drums.slices[pad]) return;
+    if (!S.drumsOn) {
+      if (!toldOff) status('Your drums are switched off, so you only hear the chops. Tick Drums on, next to Load drums.', 'error');
+      toldOff = true;
+      return;
+    }
     playDrum(pad, o.vel);
     lastDrum = pad;
     if (!rec.on) return;
@@ -1241,7 +1257,7 @@
 
   function renderDrums() {
     const d = S.drums;
-    $('drumInfo').textContent = d ? d.name : 'none: play your own drums on the bottom-left block';
+    $('drumInfo').textContent = d ? d.name : 'none: add your own drums to the pads';
     $('drumInfo').title = d ? d.name + ' · ' + d.slices.length + ' pads' : '';
     ['drumCutWrap', 'drumOnWrap', 'drumLevelWrap'].forEach(function (id) { $(id).hidden = !d; });
     $('drumOn').checked = S.drumsOn;
@@ -1272,7 +1288,7 @@
       renderSeq();
       const n = set.slices.length;
       status('Drums loaded: ' + set.name + ' on pads A01' + (n > 1 ? '–' + padName(n - 1) : '') + (set.mpc.length ? ', cut like in the MPC' : '') +
-        '. They play on the Launchpad\'s bottom-left block.' + (left ? ' ' + left + ' more did not fit on 16 pads.' : ''), 'ok');
+        '. Hit a pad to play the chop and the drum together (on a Launchpad: the bottom-left block).' + (left ? ' ' + left + ' more did not fit on 16 pads.' : ''), 'ok');
     }).catch(function (err) {
       console.error(err);
       status('Could not load those drums (' + (err && err.message || err) + ').', 'error');
@@ -1321,7 +1337,9 @@
     askForClick();
     const vel = S.fullLevel ? 1 : Math.max(0.15, Math.round(ev.vel * 100) / 100);
     if (ev.lp) {
-      if (ev.ch !== 16 && S.launchpad !== 'user' && ev.pad < 16) hitDrum(ev.pad, { vel: vel, ms: ms });
+      // On a Launchpad only the bottom-left block has the drums, so the others
+      // can play the chops on their own.
+      if (ev.pad < 16 && (ev.ch === 16 || S.launchpad !== 'user')) hitDrum(ev.pad, { vel: vel, ms: ms });
       // Channel 16 means the Launchpad's User page was set up for this app.
       if (ev.ch === 16 && S.launchpad !== 'user') {
         setLaunchpad('user');
@@ -1346,7 +1364,7 @@
       if (S.launchpad === 'all') { hitPad(ev.pad, { vel: vel, ms: ms }); return; }
     }
     // 16 pads follow the bank on screen.
-    if (ev.type === 'pad') hitPad(ev.pad < 16 ? S.bank * 16 + ev.pad : ev.pad, { vel: vel, ms: ms });
+    if (ev.type === 'pad') hitBoth(ev.pad < 16 ? S.bank * 16 + ev.pad : ev.pad, { vel: vel, ms: ms });
     else hitPad(S.selected, { vel: vel, pitch: ev.semis, ms: ms });
   }
 
@@ -2396,7 +2414,7 @@
 
   // Playing live.
   $('drumFile').addEventListener('change', function (e) { loadDrums(e.target.files); e.target.value = ''; });
-  $('drumOn').addEventListener('change', function (e) { S.drumsOn = e.target.checked; e.target.blur(); renderSeq(); });
+  $('drumOn').addEventListener('change', function (e) { S.drumsOn = e.target.checked; toldOff = false; e.target.blur(); if (!S.drumsOn) hushDrums(); renderSeq(); });
   $('drumLevel').addEventListener('input', function (e) { S.drumLevel = e.target.value / 100; SF.getContext(); SF.drumBus.gain.value = S.drumLevel; });
   $('drumCut').addEventListener('change', function (e) {
     const d = S.drums;
@@ -2497,7 +2515,7 @@
     if (p >= 0) {
       if (!e.repeat) {
         const i = S.bank * 16 + p;
-        hitPad(i, { ms: e.timeStamp });
+        hitBoth(i, { vel: 1, ms: e.timeStamp });
       }
       e.preventDefault();
       return;

@@ -127,8 +127,10 @@ again. After that a double-click works.
    drops onto a bar of an MPC audio track. Otherwise it starts on your first
    hit. Takes stop and save by themselves after 5 minutes. Needs Chrome.
 
-   **Load drums** (above the pads) puts your own drums on the Launchpad's
-   bottom-left block, so a hit there plays the chop and the drum. Pick one loop
+   **Load drums** (above the pads) puts your own drums on the pads, so a hit
+   plays the chop and the drum: on screen, on the computer keys, on an MPK's
+   pads and on the Launchpad's bottom-left block. The Launchpad's other blocks
+   play the chops alone. Pick one loop
    and it's cut into 8 pads (or 4 or 16); pick several files and each gets a
    pad, in name order, up to 16. A loop you sliced in the MPC keeps those cuts:
    load its `.wav` from the project's `_[ProjectData]` folder. Drums play at
@@ -140,7 +142,7 @@ again. After that a double-click works.
      audio** and **Pattern .wav** give a zip with two WAVs that line up.
      **Chops .zip** gets a second folder with the drums as their own kit and
      pattern.
-   - **On** turns them off, in exports too. Do that when the MPC plays the same
+   - **Drums on** turns them on or off, in exports too. Do that when the MPC plays the same
      drums, or you hear them twice.
    - They are saved with the project and stay loaded for the next sample.
 
@@ -284,7 +286,7 @@ js/midi.js            MIDI controller input
 js/sync.js            follows the MPC's MIDI clock
 js/store.js           saved projects and .sfproj files
 js/take.js            records what you play as audio
-js/drums.js           your own drum sounds for the bottom-left block
+js/drums.js           your own drum sounds on the pads
 js/waveform.js        waveform, zoom, markers
 js/xpm.js             MPC drum program writer
 js/zip.js             tiny ZIP writer (no libraries)

@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a0c11">
   <title>Sample Flipper</title>
-  <link rel="stylesheet" href="css/style.css?v=2.0">
+  <link rel="stylesheet" href="css/style.css?v=2.1">
 </head>
 <body>
   <header class="top">
     <div class="brand">
       <span class="logo">SAMPLE<b>FLIPPER</b></span>
-      <span class="maker">Germanikkus · v2.0</span>
+      <span class="maker">Germanikkus · v2.1</span>
       <a class="guide-link" href="docs/guide.html" target="_blank" rel="noopener">Guide</a>
     </div>
     <div class="file-actions">
@@ -101,7 +101,7 @@
         <label class="check small" title="Every MIDI hit at full volume, however hard you play"><input type="checkbox" id="fullLevel"> Full level</label>
       </div>
       <div class="midi-row drum-row">
-        <label class="btn" for="drumFile" title="Your own drums for the Launchpad's bottom-left block. Pick one loop (a loop you sliced in the MPC keeps its cuts), or several files for one per pad.">Load drums</label>
+        <label class="btn" for="drumFile" title="Your own drums, played along with the chops. Pick one loop (a loop you sliced in the MPC keeps its cuts), or several files for one per pad.">Load drums</label>
         <input id="drumFile" type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac" multiple hidden>
         <span id="drumInfo" class="dim"></span>
         <label class="num" id="drumCutWrap" title="How the loop is cut onto the pads" hidden>Cut
@@ -112,7 +112,7 @@
             <option value="16">into 16</option>
           </select></label>
         <label class="slider" id="drumLevelWrap" title="How loud your drums are, here and in exports" hidden>Level <input id="drumLevel" type="range" min="5" max="100" value="100"></label>
-        <label class="check small" id="drumOnWrap" title="Turn off when the MPC plays the drums, or you hear them twice" hidden><input type="checkbox" id="drumOn" checked> On</label>
+        <label class="check small" id="drumOnWrap" title="Turn off when the MPC plays the drums, or you hear them twice" hidden><input type="checkbox" id="drumOn" checked> Drums on</label>
       </div>
       <div class="pads" id="pads"></div>
       <p class="hint">Keys: <kbd>1-4</kbd> <kbd>Q-R</kbd> <kbd>A-F</kbd> <kbd>Z-V</kbd> play pads (laid out like the MPC). <kbd>Space</kbd> play/stop pattern, <kbd>B</kbd> beat, <kbd>T</kbd> record steps, <kbd>Y</kbd> record audio.</p>
@@ -276,18 +276,18 @@
     <div id="projList" class="proj-list"></div>
   </dialog>
 
-  <script src="js/zip.js?v=2.0"></script>
-  <script src="js/audio.js?v=2.0"></script>
-  <script src="js/beat.js?v=2.0"></script>
-  <script src="js/analysis.js?v=2.0"></script>
-  <script src="js/waveform.js?v=2.0"></script>
-  <script src="js/xpm.js?v=2.0"></script>
-  <script src="js/steps.js?v=2.0"></script>
-  <script src="js/midi.js?v=2.0"></script>
-  <script src="js/sync.js?v=2.0"></script>
-  <script src="js/store.js?v=2.0"></script>
-  <script src="js/drums.js?v=2.0"></script>
-  <script src="js/take.js?v=2.0"></script>
-  <script src="js/app.js?v=2.0"></script>
+  <script src="js/zip.js?v=2.1"></script>
+  <script src="js/audio.js?v=2.1"></script>
+  <script src="js/beat.js?v=2.1"></script>
+  <script src="js/analysis.js?v=2.1"></script>
+  <script src="js/waveform.js?v=2.1"></script>
+  <script src="js/xpm.js?v=2.1"></script>
+  <script src="js/steps.js?v=2.1"></script>
+  <script src="js/midi.js?v=2.1"></script>
+  <script src="js/sync.js?v=2.1"></script>
+  <script src="js/store.js?v=2.1"></script>
+  <script src="js/drums.js?v=2.1"></script>
+  <script src="js/take.js?v=2.1"></script>
+  <script src="js/app.js?v=2.1"></script>
 </body>
 </html>
