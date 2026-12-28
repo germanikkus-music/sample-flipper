@@ -94,8 +94,12 @@ again. After that a double-click works.
    and keys play the selected pad at other pitches with middle C as recorded.
    After a reload, click the page once: Chrome keeps it silent until then.
    **Launchpad** picks which of its pads play here:
-   - **Drums page, bottom left** (the default): only that 16-pad block, always
-     the bank on screen.
+   - **Drums page, both left blocks** (the default): both play the same 16
+     chops, always the bank on screen. With MPC Desktop open, the bottom left
+     is its pads A01–A16, so you hear the chop *and* whatever the MPC track has
+     there. The top left is its B01–B16: leave those empty and you hear just
+     the chop. Pick a block to choose, even mid-beat.
+   - **Drums page, bottom left only**: leaves the top left to the MPC too.
    - **Drums page, all 64**: the four blocks are banks A (bottom left), B (top
      left), C (bottom right) and D (top right).
    - **User page only (ch 16)**: the User page is for Sample Flipper, and

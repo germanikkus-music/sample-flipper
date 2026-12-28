@@ -33,7 +33,7 @@
     voices: [],
     history: [],    // buffers before each Keep / Cut, for Undo
     audioId: '',    // changes whenever the audio does (for saving)
-    launchpad: 'block', // which Launchpad pads play here: 'block' (bottom-left 16), 'all' or 'user' (channel 16)
+    launchpad: 'left', // which Launchpad pads play here: 'left' (both left blocks, same 16 chops), 'block' (bottom left), 'all' or 'user' (channel 16)
     fullLevel: false, // MIDI hits ignore how hard you play
   };
 
@@ -1130,8 +1130,17 @@
         return;
       }
       if (S.launchpad === 'block' && ev.pad > 15) return;
+      if (S.launchpad === 'left') {
+        // Top left repeats the bottom left's chops. The MPC hears it as B01-B16,
+        // so with that bank empty you get the flip without the track's A pads.
+        if (ev.pad > 31) return;
+        hitPad(S.bank * 16 + ev.pad % 16, { vel: vel, ms: ms });
+        return;
+      }
+      // All 64: each block is always its own bank, whichever is on screen.
+      if (S.launchpad === 'all') { hitPad(ev.pad, { vel: vel, ms: ms }); return; }
     }
-    // 16 pads follow the bank on screen; a Launchpad's other blocks are banks B to D.
+    // 16 pads follow the bank on screen.
     if (ev.type === 'pad') hitPad(ev.pad < 16 ? S.bank * 16 + ev.pad : ev.pad, { vel: vel, ms: ms });
     else hitPad(S.selected, { vel: vel, pitch: ev.semis, ms: ms });
   }
@@ -1395,7 +1404,7 @@
     try {
       localStorage.setItem('sf.beat', JSON.stringify({
         beatStyle: S.beatStyle, beatLevel: S.beatLevel, beatFills: S.beatFills, beatWithPlay: S.beatWithPlay,
-        warp: S.warp, tempo: S.tempo, tempoSet: S.tempoSet, launchpad: S.launchpad, sync: sync.on, nudge: sync.nudge,
+        warp: S.warp, tempo: S.tempo, tempoSet: S.tempoSet, lpPads: S.launchpad, sync: sync.on, nudge: sync.nudge,
       }));
     } catch (e) { /* private mode */ }
   }
@@ -1408,8 +1417,10 @@
     if (typeof p.beatFills === 'boolean') S.beatFills = p.beatFills;
     if (typeof p.beatWithPlay === 'boolean') S.beatWithPlay = p.beatWithPlay;
     if (['stretch', 'repitch', 'off'].indexOf(p.warp) >= 0) S.warp = p.warp;
-    if (['block', 'all', 'user'].indexOf(p.launchpad) >= 0) S.launchpad = p.launchpad;
-    else if (p.launchpad === 'keys') S.launchpad = 'user'; // its name in v1.5
+    if (['left', 'block', 'all', 'user'].indexOf(p.lpPads) >= 0) S.launchpad = p.lpPads;
+    // Saved by v1.5 or v1.6, where bottom left was simply the default.
+    else if (p.launchpad === 'keys' || p.launchpad === 'user') S.launchpad = 'user';
+    else if (p.launchpad === 'all') S.launchpad = 'all';
     else if (p.padLock === false) S.launchpad = 'all';
     if (typeof p.nudge === 'number') sync.nudge = p.nudge;
     $('launchpad').value = S.launchpad;
