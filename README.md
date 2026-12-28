@@ -121,11 +121,28 @@ again. After that a double-click works.
 
    **● Record audio** (above the pads, or <kbd>Y</kbd>) saves what you play as
    a `.wav` with your own timing, instead of steps. Press **■ Save audio** to
-   stop; the file goes to your Downloads. Only the chops are in it, not the
-   drums or count-in clicks. With the pattern, drums or Follow MPC running,
+   stop; the file goes to your Downloads. The practice beat and
+   count-in clicks aren't in it. With the pattern, drums or Follow MPC running,
    the file starts exactly on a bar line and has the Tempo in its name, so it
    drops onto a bar of an MPC audio track. Otherwise it starts on your first
    hit. Takes stop and save by themselves after 5 minutes. Needs Chrome.
+
+   **Load drums** (above the pads) puts your own drums on the Launchpad's
+   bottom-left block, so a hit there plays the chop and the drum. Pick one loop
+   and it's cut into 8 pads (or 4 or 16); pick several files and each gets a
+   pad, in name order, up to 16. A loop you sliced in the MPC keeps those cuts:
+   load its `.wav` from the project's `_[ProjectData]` folder. Drums play at
+   their own speed, like in the MPC, and are not warped to the Tempo.
+   - **● Rec** writes them to the **Drums** row under the grid. A cell shows the
+     pad number (+ = more than one). Click it to clear the step; click an empty
+     one to add the drum pad you hit last. **Flip it** leaves the drums alone.
+   - Exports keep them apart so you can balance them on the MPC. **Record
+     audio** and **Pattern .wav** give a zip with two WAVs that line up.
+     **Chops .zip** gets a second folder with the drums as their own kit and
+     pattern.
+   - **On** turns them off, in exports too. Do that when the MPC plays the same
+     drums, or you hear them twice.
+   - They are saved with the project and stay loaded for the next sample.
 
    How hard you hit sets the step's volume unless **Full level** is on. On an
    MPK mini Plus the Play and Record buttons work too.
@@ -267,6 +284,7 @@ js/midi.js            MIDI controller input
 js/sync.js            follows the MPC's MIDI clock
 js/store.js           saved projects and .sfproj files
 js/take.js            records what you play as audio
+js/drums.js           your own drum sounds for the bottom-left block
 js/waveform.js        waveform, zoom, markers
 js/xpm.js             MPC drum program writer
 js/zip.js             tiny ZIP writer (no libraries)

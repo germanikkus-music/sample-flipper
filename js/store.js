@@ -54,10 +54,11 @@
       });
     },
 
-    // buffer: pass it only when the audio is new (audioId not stored yet).
-    save: function (project, buffer) {
+    // buffer, drums: pass them only when that audio is new (id not stored yet).
+    save: function (project, buffer, drums) {
       return tx('readwrite', function (p, a) {
         if (buffer) a.put(Object.assign({ id: project.audioId }, packAudio(buffer)));
+        if (drums) a.put(Object.assign({ id: project.data.drums.id }, packAudio(drums)));
         p.put(project);
       }).then(SF.Store.tidy);
     },
@@ -72,7 +73,7 @@
           const used = new Set();
           list.forEach(function (x) {
             if (!x.named && ++recent > KEEP_RECENT) p.delete(x.id);
-            else used.add(x.audioId);
+            else { used.add(x.audioId); if (x.data.drums) used.add(x.data.drums.id); }
           });
           const keys = a.getAllKeys();
           keys.onsuccess = function () {
@@ -87,10 +88,12 @@
       return tx('readonly', function (p) { return p.get(id); }).then(function (x) {
         if (!x) throw new Error('project not found');
         project = x;
-        return tx('readonly', function (p, a) { return a.get(x.audioId); });
+        return Promise.all([x.audioId, x.data.drums ? x.data.drums.id : ''].map(function (id) {
+          return id ? tx('readonly', function (p, a) { return a.get(id); }) : null;
+        }));
       }).then(function (a) {
-        if (!a) throw new Error('the project\'s audio is missing');
-        return { project: project, buffer: unpackAudio(a) };
+        if (!a[0]) throw new Error('the project\'s audio is missing');
+        return { project: project, buffer: unpackAudio(a[0]), drums: a[1] ? unpackAudio(a[1]) : null };
       });
     },
 
@@ -99,15 +102,19 @@
     },
 
     // File: "SFPROJ1\n", length of the JSON (uint32), the JSON, then each
-    // channel as 32-bit floats, so nothing is lost.
-    toFile: function (project, buffer) {
+    // channel as 32-bit floats, so nothing is lost. The drums' channels, if
+    // there are any, come after the sample's.
+    toFile: function (project, buffer, drums) {
+      const about = function (b) { return b ? { rate: b.sampleRate, length: b.length, channels: b.numberOfChannels } : undefined; };
       const json = new TextEncoder().encode(JSON.stringify(Object.assign({}, project, {
-        audio: { rate: buffer.sampleRate, length: buffer.length, channels: buffer.numberOfChannels },
+        audio: about(buffer), drumAudio: about(drums),
       })));
       const len = new Uint8Array(4);
       new DataView(len.buffer).setUint32(0, json.length, true);
       const parts = ['SFPROJ1\n', len, json];
-      for (let c = 0; c < buffer.numberOfChannels; c++) parts.push(buffer.getChannelData(c));
+      [buffer, drums].forEach(function (b) {
+        for (let c = 0; b && c < b.numberOfChannels; c++) parts.push(b.getChannelData(c));
+      });
       return new Blob(parts, { type: 'application/octet-stream' });
     },
 
@@ -119,14 +126,21 @@
       const n = new DataView(ab).getUint32(8, true);
       if (12 + n > ab.byteLength) throw new Error('the file is cut short');
       const project = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 12, n)));
-      const a = project.audio;
-      const chans = [];
-      for (let c = 0, o = 12 + n; c < a.channels; c++, o += a.length * 4) {
-        if (o + a.length * 4 > ab.byteLength) throw new Error('the file is cut short');
-        chans.push(new Float32Array(ab.slice(o, o + a.length * 4)));
-      }
+      let o = 12 + n;
+      const read = function (a) {
+        if (!a) return null;
+        const chans = [];
+        for (let c = 0; c < a.channels; c++, o += a.length * 4) {
+          if (o + a.length * 4 > ab.byteLength) throw new Error('the file is cut short');
+          chans.push(new Float32Array(ab.slice(o, o + a.length * 4)));
+        }
+        return unpackAudio({ rate: a.rate, length: a.length, chans: chans });
+      };
+      const buffer = read(project.audio);
+      const drums = read(project.drumAudio);
       delete project.audio;
-      return { project: project, buffer: unpackAudio({ rate: a.rate, length: a.length, chans: chans }) };
+      delete project.drumAudio;
+      return { project: project, buffer: buffer, drums: drums };
     },
   };
 })(window.SF = window.SF || {});

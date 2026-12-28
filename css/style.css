@@ -384,3 +384,10 @@ body.dragging .drop-overlay { display: flex; }
 .midi-row select { min-height: 28px; padding: 3px 6px; font-size: 12px; }
 
 .take-btn { min-height: 28px; padding: 3px 10px; font-size: 12px; margin-left: auto; }
+
+.drum-row [hidden] { display: none; }
+.drum-row #drumInfo { flex: 1 1 50px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drum-row input[type="range"] { width: 70px; }
+.seq-row.drums { --c: #ff4fd8; margin-top: 3px; }
+.seq-row.drums .seq-label { cursor: default; }
+.seq-row.drums.off { opacity: 0.4; }

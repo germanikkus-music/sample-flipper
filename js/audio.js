@@ -14,6 +14,8 @@
       // Chops go through here, apart from the drums and clicks, so they can be recorded alone.
       SF.chops = ctx.createGain();
       SF.chops.connect(SF.master);
+      SF.drumBus = ctx.createGain(); // your own drums (js/drums.js)
+      SF.drumBus.connect(SF.master);
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;

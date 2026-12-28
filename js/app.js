@@ -36,6 +36,11 @@
     launchpad: 'four', // which Launchpad pads play here: 'four' (every block, same 16 chops, right side pitched), 'left' (both left blocks), 'block' (bottom left), 'all' or 'user' (channel 16)
     lpShift: 12,    // semitones up (top right) and down (bottom right)
     fullLevel: false, // MIDI hits ignore how hard you play
+    drums: null,    // your own drum sounds (js/drums.js), played by the Launchpad's bottom-left block
+    drumsOn: true,
+    drumLevel: 1,
+    drumHits: [],   // per step: null or { pad: volume }
+    drumVoices: [],
   };
 
   // ---------- helpers ----------
@@ -484,6 +489,46 @@
       }
       el.appendChild(row);
     }
+    if (S.drums) el.appendChild(drumRow(cols, total));
+  }
+
+  // One row for all your drums: a cell shows the pad that plays there. A click
+  // clears the step, or adds the drum pad you hit last.
+  function drumRow(cols, total) {
+    const row = document.createElement('div');
+    row.className = 'seq-row drums' + (S.drumsOn ? '' : ' off');
+    row.style.gridTemplateColumns = cols;
+    const label = document.createElement('div');
+    label.className = 'seq-label';
+    label.textContent = 'Drums';
+    row.appendChild(label);
+    for (let s = 0; s < total; s++) {
+      const cell = document.createElement('button');
+      cell.dataset.step = s;
+      cell.dataset.drum = s;
+      paintDrum(cell, s);
+      cell.addEventListener('click', function () {
+        if (S.drumHits[s]) S.drumHits[s] = null;
+        else {
+          S.drumHits[s] = { [lastDrum]: 1 };
+          playDrum(lastDrum, 1);
+        }
+        paintDrum(cell, s);
+      });
+      row.appendChild(cell);
+    }
+    return row;
+  }
+
+  function paintDrum(cell, s) {
+    if (!cell) return;
+    const pads = Object.keys(S.drumHits[s] || {});
+    const k = s % STEPS;
+    cell.className = 'cell drum' + (k % 4 === 0 ? ' beat' : '') + (k === 0 && s ? ' bar' : '') + (pads.length ? ' on' : '') +
+      (cell.classList.contains('now') ? ' now' : '');
+    cell.textContent = pads.length > 1 ? '+' : pads.length ? String(+pads[0] + 1) : '';
+    cell.title = pads.length ? 'Drum pad ' + pads.map(function (p) { return +p + 1; }).join(', ') : '';
+    cell.setAttribute('aria-label', 'Drums bar ' + (Math.floor(s / STEPS) + 1) + ' step ' + (k + 1) + (cell.title ? ': ' + cell.title : ''));
   }
 
   function cellAt(i, s) {
@@ -563,6 +608,7 @@
       for (let s = 0; s < total; s++) out[s] = SF.Step.copy(row[s % old]);
       return out;
     });
+    S.drumHits = SF.Drums.fit(S.drumHits, total);
     $('seqLen').value = String(n);
     $('bars').value = String(n);
     if (seq.playing && seq.step >= total) seq.step = 0;
@@ -729,17 +775,17 @@
   function keepShowing() {
     setRecording(false);
     saveFlip();
-    if (flipHistory.list.length || !S.pattern.some(function (r) { return r.some(Boolean); })) return;
+    if (flipHistory.list.length || !(S.pattern.some(function (r) { return r.some(Boolean); }) || SF.Drums.any(S.drumHits))) return;
     const now = JSON.stringify(SF.Step.pack(S.pattern));
     const orig = [];
     originalGrid().forEach(function (c, s) { if (c >= 0) orig.push([c, s]); });
     orig.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
-    if (now !== JSON.stringify(orig)) addToHistory('edit');
+    if (now !== JSON.stringify(orig) || SF.Drums.any(S.drumHits)) addToHistory('edit');
   }
 
   function addToHistory(style) {
     flipHistory.list = flipHistory.list.slice(0, flipHistory.at + 1);
-    flipHistory.list.push({ style: style, pattern: copyPattern() });
+    flipHistory.list.push({ style: style, pattern: copyPattern(), drums: SF.Drums.fit(S.drumHits, totalSteps()) });
     if (flipHistory.list.length > MAX_FLIPS) flipHistory.list.shift();
     flipHistory.at = flipHistory.list.length - 1;
     renderFlipNav();
@@ -749,7 +795,10 @@
 
   function saveFlip() {
     const f = flipHistory.list[flipHistory.at];
-    if (f && f.pattern.length === S.pattern.length) f.pattern = copyPattern();
+    if (f && f.pattern.length === S.pattern.length) {
+      f.pattern = copyPattern();
+      f.drums = SF.Drums.fit(S.drumHits, totalSteps());
+    }
   }
 
   function showFlip(at) {
@@ -761,6 +810,7 @@
     const f = flipHistory.list[at];
     // A flip made at another length is repeated or cut to fit, like Length does.
     const total = totalSteps();
+    if (f.drums) S.drumHits = SF.Drums.fit(f.drums, total);
     // Chops added or deleted since then get empty rows or are dropped.
     S.pattern = [];
     for (let i = 0; i < chopCount(); i++) {
@@ -871,6 +921,14 @@
         startStep(ctx, SF.chops, i, Math.max(ts, ctx.currentTime), S.voices, st);
         flashPad(i, (ts - ctx.currentTime) * 1000);
       }
+      if (S.drums && S.drumsOn && S.drumHits[seq.step]) {
+        const hits = S.drumHits[seq.step];
+        const played = seq.drumSkip && seq.drumSkip.s === seq.step ? seq.drumSkip.pads : {};
+        Object.keys(hits).forEach(function (p) {
+          if (!played[p]) SF.Drums.play(ctx, SF.drumBus, S.drums, +p, Math.max(ts, ctx.currentTime), hits[p], S.drumVoices);
+        });
+      }
+      if (seq.drumSkip && seq.drumSkip.s === seq.step) seq.drumSkip = null;
       seq.queue.push({ step: seq.step, time: t });
       if (++seq.step >= totalSteps()) seq.step = 0;
     }
@@ -919,6 +977,7 @@
     prewarm(true);
     seq.anchor = null;
     seq.skip = null;
+    seq.drumSkip = null;
     clock.count = countIn && !clock.running && !follower.run ? countSteps() : 0;
     clockStart();
     renderTransport();
@@ -939,6 +998,8 @@
       } catch (e) { /* already stopped */ }
     }
     S.voices = [];
+    S.drumVoices.forEach(function (v) { if (v.end > ctx.currentTime) SF.Drums.stop(v, Math.max(v.start, ctx.currentTime)); });
+    S.drumVoices = [];
     seq.queue = [];
     markStep(-1);
     if (seq.withBeat && !keepBeat) beatStop();
@@ -1022,7 +1083,7 @@
     }
     keepShowing();
     // The pattern as it is now stays in the flip history; the take is a new one.
-    if (!flipHistory.list.length && S.pattern.some(function (r) { return r.some(Boolean); })) addToHistory('original');
+    if (!flipHistory.list.length && (S.pattern.some(function (r) { return r.some(Boolean); }) || SF.Drums.any(S.drumHits))) addToHistory('original');
     addToHistory('take');
     rec.on = true;
     rec.hits = 0;
@@ -1124,7 +1185,7 @@
     if (take.state === 'off') {
       take.state = 'busy';
       try {
-        take.rec = await SF.Take.start(ctx, SF.chops);
+        take.rec = await SF.Take.start(ctx, [SF.chops, SF.drumBus]);
       } catch (e) {
         take.state = 'off';
         status('Could not record audio: ' + e.message, 'error');
@@ -1146,12 +1207,92 @@
     take.bars = take.bars.slice(-2);
     renderTake();
     if (!rg) { status('Nothing was played, so there is no audio to save.', 'error'); return; }
-    const out = SF.Take.cut(ctx, got, rg);
-    const peak = SF.peak(out);
+    const base = S.name + '_take' + (++take.count) + (rg.onBar ? '_' + String(S.tempo).replace('.', '_') + 'bpm' : '');
+    const parts = [{ name: base, buffer: SF.Take.cut(ctx, got, rg, 0) }, { name: base + '_drums', buffer: SF.Take.cut(ctx, got, rg, 1) }]
+      .filter(function (p) { return p.buffer; });
+    status(saveAudio(base, parts) + ' It starts ' + (rg.onBar ? 'on a bar line, so put it on a bar in the MPC.' : 'on your first hit.'), 'ok');
+  }
+
+  // ---------- your own drums ----------
+
+  let lastDrum = 0;
+
+  function playDrum(pad, vel) {
+    const ctx = SF.getContext();
+    SF.Drums.play(ctx, SF.drumBus, S.drums, pad, ctx.currentTime, vel, S.drumVoices);
+  }
+
+  // A hit on the Launchpad's bottom-left block: your drum, on top of the chop.
+  function hitDrum(pad, o) {
+    if (!S.drums || !S.drumsOn || !S.drums.slices[pad]) return;
+    playDrum(pad, o.vel);
+    lastDrum = pad;
+    if (!rec.on) return;
+    const n = nearestStep(hitTime(o.ms));
+    if (!n) return;
+    S.drumHits[n.s] = Object.assign({}, S.drumHits[n.s], { [pad]: o.vel });
+    rec.hits++;
+    if (n.straight >= clock.next - 0.001) {
+      if (!seq.drumSkip || seq.drumSkip.s !== n.s) seq.drumSkip = { s: n.s, pads: {} };
+      seq.drumSkip.pads[pad] = true;
+    }
+    paintDrum(document.querySelector('.cell[data-drum="' + n.s + '"]'), n.s);
+  }
+
+  function renderDrums() {
+    const d = S.drums;
+    $('drumInfo').textContent = d ? d.name : 'none: play your own drums on the bottom-left block';
+    $('drumInfo').title = d ? d.name + ' · ' + d.slices.length + ' pads' : '';
+    ['drumCutWrap', 'drumOnWrap', 'drumLevelWrap'].forEach(function (id) { $(id).hidden = !d; });
+    $('drumOn').checked = S.drumsOn;
+    $('drumLevel').value = Math.round(S.drumLevel * 100);
+    if (SF.drumBus) SF.drumBus.gain.value = S.drumLevel;
+    if (!d) return;
+    $('drumCutWrap').hidden = !d.loop;
+    const mpc = d.mpc.length > 0;
+    $('drumCut').options[0].hidden = $('drumCut').options[0].disabled = !mpc;
+    const same = mpc && JSON.stringify(d.slices) === JSON.stringify(d.mpc);
+    $('drumCut').value = same ? 'mpc' : String(d.slices.length);
+  }
+
+  function loadDrums(list) {
+    const files = Array.from(list);
+    if (!files.length) return;
+    status('Loading drums…');
+    return Promise.all(files.map(function (f) {
+      return f.arrayBuffer().then(function (ab) { return { name: f.name, ab: ab }; });
+    })).then(SF.Drums.make).then(function (set) {
+      const left = set.left;
+      delete set.left;
+      set.id = newId();
+      S.drums = set;
+      S.drumsOn = true;
+      lastDrum = 0;
+      renderDrums();
+      renderSeq();
+      const n = set.slices.length;
+      status('Drums loaded: ' + set.name + ' on pads A01' + (n > 1 ? '–' + padName(n - 1) : '') + (set.mpc.length ? ', cut like in the MPC' : '') +
+        '. They play on the Launchpad\'s bottom-left block.' + (left ? ' ' + left + ' more did not fit on 16 pads.' : ''), 'ok');
+    }).catch(function (err) {
+      console.error(err);
+      status('Could not load those drums (' + (err && err.message || err) + ').', 'error');
+    });
+  }
+  SF.loadDrums = loadDrums;
+
+  function drumsUsed() { return !!(S.drums && S.drumsOn && SF.Drums.any(S.drumHits)); }
+
+  // Several .wav files go in one zip: Chrome can block a second download.
+  // They share one volume change, so their balance stays as you heard it.
+  // parts: [{ name, buffer }]. Returns what to tell the user.
+  function saveAudio(base, parts) {
+    const peak = Math.max.apply(null, parts.map(function (p) { return SF.peak(p.buffer); }));
     const scale = peak > 0.99 ? 0.98 / peak : 1;
-    const file = S.name + '_take' + (++take.count) + (rg.onBar ? '_' + String(S.tempo).replace('.', '_') + 'bpm' : '') + '.wav';
-    SF.download(new Blob([SF.encodeWav(out, bitDepth(), scale)], { type: 'audio/wav' }), file);
-    status('Saved ' + file + ' to your Downloads. It starts ' + (rg.onBar ? 'on a bar line, so put it on a bar in the MPC.' : 'on your first hit.'), 'ok');
+    const wavs = parts.map(function (p) { return { name: p.name + '.wav', data: SF.encodeWav(p.buffer, bitDepth(), scale) }; });
+    const file = parts.length > 1 ? base + '.zip' : wavs[0].name;
+    SF.download(parts.length > 1 ? SF.makeZip(wavs) : new Blob([wavs[0].data], { type: 'audio/wav' }), file);
+    return 'Saved ' + file + ' to your Downloads' + (parts.length > 1 ? ' (chops and drums as two .wav files that line up)' : '') + '.' +
+      (scale < 1 ? ' Turned down ' + (-20 * Math.log10(scale)).toFixed(1) + ' dB to avoid clipping.' : '');
   }
 
   // Chrome plays nothing on a page until it has been clicked or typed on, and
@@ -1180,6 +1321,7 @@
     askForClick();
     const vel = S.fullLevel ? 1 : Math.max(0.15, Math.round(ev.vel * 100) / 100);
     if (ev.lp) {
+      if (ev.ch !== 16 && S.launchpad !== 'user' && ev.pad < 16) hitDrum(ev.pad, { vel: vel, ms: ms });
       // Channel 16 means the Launchpad's User page was set up for this app.
       if (ev.ch === 16 && S.launchpad !== 'user') {
         setLaunchpad('user');
@@ -1574,6 +1716,7 @@
     wf.setBuffer(buffer);
     // Every load starts on the default 4 bars; Length can shrink it.
     S.bars = 4;
+    S.drumHits = SF.Drums.fit([], totalSteps());
     $('seqLen').value = String(S.bars);
     $('bars').value = String(S.bars);
     // Drums chop well on transients. Sustained material (chords, pads)
@@ -1647,7 +1790,7 @@
   // sample you load starts a new session; naming it keeps it for good, and
   // only the last few unnamed ones are kept.
 
-  const proj = { id: '', name: '', named: false, savedJson: '', savedAudio: '', busy: null, failed: false };
+  const proj = { id: '', name: '', named: false, savedJson: '', savedAudio: '', savedDrums: '', busy: null, failed: false };
 
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
@@ -1671,9 +1814,11 @@
       chopMode: $('chopMode').value, slices: $('slices').value, sensitivity: $('sensitivity').value,
       flipStyle: $('flipStyle').value, flipSound: $('flipSound').value,
       history: flipHistory.list.map(function (f) {
-        return { style: f.style, steps: (f.pattern[0] || []).length, chops: f.pattern.length, pattern: SF.Step.pack(f.pattern) };
+        return { style: f.style, steps: (f.pattern[0] || []).length, chops: f.pattern.length, pattern: SF.Step.pack(f.pattern), drums: f.drums };
       }),
       historyAt: flipHistory.at,
+      drums: S.drums ? { id: S.drums.id, name: S.drums.name, loop: S.drums.loop, slices: S.drums.slices, mpc: S.drums.mpc } : null,
+      drumsOn: S.drumsOn, drumLevel: S.drumLevel, drumHits: S.drumHits,
     };
   }
 
@@ -1692,8 +1837,9 @@
     const json = JSON.stringify([r.title, r.named, r.audioId, r.data]);
     if (json === proj.savedJson) return Promise.resolve();
     const buffer = proj.savedAudio === r.audioId ? null : S.buffer;
-    proj.busy = SF.Store.save(r, buffer).then(function () {
-      if (proj.id === r.id) { proj.savedJson = json; proj.savedAudio = r.audioId; }
+    const drumId = S.drums ? S.drums.id : '';
+    proj.busy = SF.Store.save(r, buffer, drumId && proj.savedDrums !== drumId ? S.drums.buffer : null).then(function () {
+      if (proj.id === r.id) { proj.savedJson = json; proj.savedAudio = r.audioId; proj.savedDrums = drumId; }
       proj.failed = false;
     }, function (err) {
       console.error(err);
@@ -1706,7 +1852,7 @@
     return proj.busy;
   }
 
-  function applyProject(p, buffer) {
+  function applyProject(p, buffer, drums) {
     const d = p.data;
     if (seq.playing || seq.pending) seqStop(true);
     stopSample();
@@ -1726,9 +1872,16 @@
     S.markers = d.markers.slice();
     S.flips = d.flips.map(function (f) { return Object.assign({}, DEFAULT_FLIP, f); });
     S.pattern = SF.Step.unpack(d.pattern, S.markers.length, totalSteps());
+    // Projects saved before v2.0 say nothing about drums: keep the ones loaded.
+    if (d.drums !== undefined) {
+      S.drums = d.drums && drums ? Object.assign({}, d.drums, { buffer: drums }) : null;
+      S.drumsOn = d.drumsOn;
+      S.drumLevel = d.drumLevel;
+    }
+    S.drumHits = SF.Drums.fit(d.drumHits || [], totalSteps());
     S.selected = d.selected;
     flipHistory.list = d.history.map(function (f) {
-      return { style: f.style, pattern: SF.Step.unpack(f.pattern, f.chops, f.steps) };
+      return { style: f.style, pattern: SF.Step.unpack(f.pattern, f.chops, f.steps), drums: f.drums };
     });
     flipHistory.at = d.historyAt;
     $('fileName').textContent = d.fileName;
@@ -1741,6 +1894,7 @@
     $('swing').value = Math.round(S.swing * 100);
     $('oSwing').textContent = $('swing').value + '%';
     syncBeatControls();
+    renderDrums();
     wf.setBuffer(buffer);
     wf.markers = S.markers;
     syncChops(true);
@@ -1751,13 +1905,14 @@
     proj.name = p.named ? p.title : '';
     proj.named = p.named;
     proj.savedAudio = p.audioId;
+    proj.savedDrums = d.drums && drums ? d.drums.id : '';
     proj.savedJson = JSON.stringify([p.title, p.named, p.audioId, snapshot()]);
     renderProject();
   }
 
   function openProject(id) {
     return flushSave().then(function () { return SF.Store.load(id); }).then(function (x) {
-      applyProject(x.project, x.buffer);
+      applyProject(x.project, x.buffer, x.drums);
       status('Opened ' + x.project.title + '.', 'ok');
     }).catch(function (err) {
       console.error(err);
@@ -1771,8 +1926,9 @@
       const x = SF.Store.fromFile(ab);
       x.project.id = newId();
       x.project.audioId = newId();
-      applyProject(x.project, x.buffer);
-      proj.savedAudio = proj.savedJson = '';
+      if (x.project.data.drums) x.project.data.drums.id = newId();
+      applyProject(x.project, x.buffer, x.drums);
+      proj.savedAudio = proj.savedDrums = proj.savedJson = '';
       status('Opened ' + name + '.', 'ok');
       return flushSave();
     }).catch(function (err) {
@@ -1927,10 +2083,56 @@
       files.push({ name: name + '/' + pname, data: new TextEncoder().encode(SF.buildMpcPattern(notes)) });
       extras.push(pname);
     }
+    if (S.drums && S.drumsOn) extras.push(drumKitFiles(files));
     SF.download(SF.makeZip(files), name + '_chops.zip');
     status('Exported ' + n + ' chops' + (own.list.length ? ' + ' + own.list.length + ' step sounds (from pad ' + padName(own.list[0].pad) + ')' : '') +
       (extras.length ? ' + ' + extras.join(' + ') : '') + '.' +
       (own.missed ? ' ' + own.missed + ' step sounds did not fit in 128 pads and use their plain chop.' : ''), own.missed ? 'error' : 'ok');
+  }
+
+  // The drums as a second MPC kit in the same zip, in a folder of its own, so
+  // chops and drums load on two tracks. Adds to files, returns the kit's name.
+  function drumKitFiles(files) {
+    const kit = S.name + '_drums';
+    const text = function (s) { return new TextEncoder().encode(s); };
+    const pads = S.drums.slices.map(function (s, p) {
+      const b = SF.Drums.padBuffer(S.drums, p);
+      const sample = kit + '_' + String(p + 1).padStart(2, '0');
+      files.push({ name: kit + '/' + sample + '.wav', data: SF.encodeWav(b, bitDepth(), S.drumLevel) });
+      return { sampleName: sample, frames: b.length, choke: false, color: chopColorInt(p) };
+    });
+    if ($('withXpm').checked) files.push({ name: kit + '/' + kit + '.xpm', data: text(SF.buildXpm(kit, pads)) });
+    const notes = drumNotes(parseInt($('bars').value, 10));
+    if ($('withPattern').checked && notes.length) {
+      files.push({ name: kit + '/' + kit + ' ' + String(S.tempo).replace('.', '_') + 'bpm.mpcpattern', data: text(SF.buildMpcPattern(notes)) });
+    }
+    return 'a drum kit (' + kit + ')';
+  }
+
+  function drumNotes(bars) {
+    const notes = [];
+    for (let k = 0; k < bars * STEPS; k++) {
+      const hits = S.drumHits[k % totalSteps()] || {};
+      Object.keys(hits).forEach(function (p) {
+        notes.push({ tick: Math.round(k * 240 + (k % 2 ? S.swing * 120 : 0)), pad: +p, velocity: hits[p], len: 240 });
+      });
+    }
+    return notes;
+  }
+  SF.drumNotes = drumNotes;
+
+  function renderDrumPattern(bars) {
+    const sr = S.buffer.sampleRate;
+    const oc = new OfflineAudioContext(2, Math.ceil(bars * STEPS * 60 / S.tempo / 4 * sr), sr);
+    const out = oc.createGain();
+    out.gain.value = S.drumLevel;
+    out.connect(oc.destination);
+    const voices = [];
+    for (let k = 0; k < bars * STEPS; k++) {
+      const hits = S.drumHits[k % totalSteps()] || {};
+      Object.keys(hits).forEach(function (p) { SF.Drums.play(oc, out, S.drums, +p, stepTime(k, 0), hits[p], voices); });
+    }
+    return oc.startRendering();
   }
 
   // The sequence as MPC notes: 960 ticks per quarter, 240 per 16th step.
@@ -1981,17 +2183,17 @@
 
   async function exportPattern() {
     const bars = parseInt($('bars').value, 10);
-    if (!S.pattern.some(function (r) { return r.some(Boolean); })) {
+    const hasChops = S.pattern.some(function (r) { return r.some(Boolean); });
+    if (!hasChops && !drumsUsed()) {
       status('The pattern is empty. Add some steps first.', 'error');
       return;
     }
     status('Rendering pattern…');
-    const out = await renderPattern(bars);
-    const peak = SF.peak(out);
-    const scale = peak > 0.99 ? 0.98 / peak : 1;
-    const file = S.name + '_flip_' + String(S.tempo).replace('.', '_') + 'bpm_' + bars + 'bar.wav';
-    SF.download(new Blob([SF.encodeWav(out, bitDepth(), scale)], { type: 'audio/wav' }), file);
-    status('Exported ' + file + (scale < 1 ? ' (turned down ' + (20 * Math.log10(scale)).toFixed(1) + ' dB to avoid clipping)' : '') + '.', 'ok');
+    const base = S.name + '_flip_' + String(S.tempo).replace('.', '_') + 'bpm_' + bars + 'bar';
+    const parts = [];
+    if (hasChops) parts.push({ name: base, buffer: await renderPattern(bars) });
+    if (drumsUsed()) parts.push({ name: base + '_drums', buffer: await renderDrumPattern(bars) });
+    status(saveAudio(base, parts), 'ok');
   }
 
   // ---------- wiring ----------
@@ -2193,6 +2395,15 @@
   });
 
   // Playing live.
+  $('drumFile').addEventListener('change', function (e) { loadDrums(e.target.files); e.target.value = ''; });
+  $('drumOn').addEventListener('change', function (e) { S.drumsOn = e.target.checked; e.target.blur(); renderSeq(); });
+  $('drumLevel').addEventListener('input', function (e) { S.drumLevel = e.target.value / 100; SF.getContext(); SF.drumBus.gain.value = S.drumLevel; });
+  $('drumCut').addEventListener('change', function (e) {
+    const d = S.drums;
+    d.slices = e.target.value === 'mpc' ? d.mpc : SF.Drums.equal(d.buffer.length, +e.target.value);
+    e.target.blur();
+    status('Drums cut into ' + d.slices.length + ' pads.', 'ok');
+  });
   $('recBtn').addEventListener('click', recButton);
   $('takeBtn').addEventListener('click', function (e) { e.currentTarget.blur(); takeButton(); });
   $('lpShift').addEventListener('change', function (e) { S.lpShift = +e.target.value; saveBeat(); e.target.blur(); });
@@ -2245,7 +2456,7 @@
   $('projFile').addEventListener('click', function () {
     const r = record();
     if (!proj.named && $('projName').value.trim()) r.title = $('projName').value.trim();
-    SF.download(SF.Store.toFile(r, S.buffer), safeName(r.title) + '.sfproj');
+    SF.download(SF.Store.toFile(r, S.buffer, S.drums && S.drums.buffer), safeName(r.title) + '.sfproj');
   });
   setInterval(flushSave, 2000);
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
@@ -2258,6 +2469,7 @@
     keepShowing();
     S.step = null;
     S.pattern = S.pattern.map(function () { return new Array(totalSteps()).fill(null); });
+    S.drumHits = SF.Drums.fit([], totalSteps());
     renderSeq();
     if (flipHistory.list.length) addToHistory('clear');
   });
@@ -2332,6 +2544,8 @@
   syncBeatControls();
   showBeat(null);
   renderTempoInfo();
+  S.drumHits = SF.Drums.fit([], totalSteps());
+  renderDrums();
   renderAll();
   renderProject();
   // Pick up where you left off.
@@ -2339,7 +2553,7 @@
     if (!list.length || S.buffer) return;
     return SF.Store.load(list[0].id).then(function (x) {
       if (S.buffer) return; // a sample was loaded meanwhile
-      applyProject(x.project, x.buffer);
+      applyProject(x.project, x.buffer, x.drums);
       status('Picked up where you left off: ' + x.project.title + '. Projects has the others, or load a new sample.', 'ok');
     });
   }).catch(function (err) { console.warn('Could not reopen the last session', err); });

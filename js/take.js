@@ -2,29 +2,34 @@
 (function (SF) {
   'use strict';
 
-  // Runs on the audio thread, so a busy page can't drop anything.
+  // Runs on the audio thread, so a busy page can't drop anything. Every source
+  // is one input, recorded side by side so they line up exactly.
   const WORKLET = `registerProcessor('sf-take', class extends AudioWorkletProcessor {
-    constructor() {
+    constructor(o) {
       super();
+      this.k = o.numberOfInputs * 2;
       this.size = 4096; this.fresh(); this.first = -1; this.end = false;
       this.port.onmessage = () => { this.end = true; };
     }
-    fresh() { this.l = new Float32Array(this.size); this.r = new Float32Array(this.size); this.n = 0; }
+    fresh() { this.d = Array.from({ length: this.k }, () => new Float32Array(this.size)); this.n = 0; }
     send(done) {
-      const l = this.l.slice(0, this.n), r = this.r.slice(0, this.n);
-      this.port.postMessage({ l, r, first: this.first, done }, [l.buffer, r.buffer]);
+      const d = this.d.map((x) => x.slice(0, this.n));
+      this.port.postMessage({ d, first: this.first, done }, d.map((x) => x.buffer));
       this.fresh();
     }
     process(inputs) {
       if (this.first < 0) this.first = currentFrame;
-      const a = inputs[0];
-      if (a && a[0]) { this.l.set(a[0], this.n); this.r.set(a[1] || a[0], this.n); }
+      inputs.forEach((a, i) => {
+        if (a[0]) { this.d[i * 2].set(a[0], this.n); this.d[i * 2 + 1].set(a[1] || a[0], this.n); }
+      });
       this.n += 128;
       if (this.end) { this.send(true); return false; }
       if (this.n >= this.size) this.send(false);
       return true;
     }
   });`;
+
+  const FLOOR = 0.0001; // quieter than this is silence
 
   let loaded = null;
   function load(ctx) {
@@ -37,26 +42,27 @@
     return loaded;
   }
 
-  // Resolves to { stop } once it is recording `source`. stop() resolves to
-  // { l, r, t0, rate }, with t0 the time of the first sample on ctx's clock.
-  function start(ctx, source) {
+  // Resolves to { stop } once it is recording the sources. stop() resolves to
+  // { ch, t0, rate }: left and right of each source in turn, and the time of
+  // the first sample on ctx's clock.
+  function start(ctx, sources) {
     return load(ctx).then(function () {
-      const node = new AudioWorkletNode(ctx, 'sf-take', { channelCount: 2, channelCountMode: 'explicit' });
+      const node = new AudioWorkletNode(ctx, 'sf-take', { numberOfInputs: sources.length, channelCount: 2, channelCountMode: 'explicit' });
       const parts = [];
       let first = 0, finish = null;
       node.port.onmessage = function (e) {
         parts.push(e.data);
         first = e.data.first;
         if (!e.data.done) return;
-        source.disconnect(node);
+        sources.forEach(function (s) { s.disconnect(node); });
         node.disconnect();
-        const n = parts.reduce(function (s, p) { return s + p.l.length; }, 0);
-        const l = new Float32Array(n), r = new Float32Array(n);
+        const n = parts.reduce(function (s, p) { return s + p.d[0].length; }, 0);
+        const ch = parts[0].d.map(function () { return new Float32Array(n); });
         let o = 0;
-        parts.forEach(function (p) { l.set(p.l, o); r.set(p.r, o); o += p.l.length; });
-        finish({ l: l, r: r, t0: first / ctx.sampleRate, rate: ctx.sampleRate });
+        parts.forEach(function (p) { p.d.forEach(function (x, c) { ch[c].set(x, o); }); o += p.d[0].length; });
+        finish({ ch: ch, t0: first / ctx.sampleRate, rate: ctx.sampleRate });
       };
-      source.connect(node);
+      sources.forEach(function (s, k) { s.connect(node, 0, k); });
       node.connect(ctx.destination); // silent, but keeps it running
       return {
         stop: function () {
@@ -71,8 +77,8 @@
   // or at the first sound when nothing was running to give a bar.
   // Returns null if nothing sounded.
   function range(take, bars, barDur) {
-    const n = take.l.length, floor = 0.0001;
-    const loud = function (i) { return Math.abs(take.l[i]) > floor || Math.abs(take.r[i]) > floor; };
+    const n = take.ch[0].length;
+    const loud = function (i) { return take.ch.some(function (d) { return Math.abs(d[i]) > FLOOR; }); };
     let a = 0, b = n - 1;
     while (a < n && !loud(a)) a++;
     if (a === n) return null;
@@ -92,12 +98,15 @@
     };
   }
 
-  // The part of the take in `rg` as an AudioBuffer, ending without a click.
-  function cut(ctx, take, rg) {
+  // Source k's part of the take in `rg` as an AudioBuffer, ending without a
+  // click, or null if that source was silent.
+  function cut(ctx, take, rg, k) {
+    const two = take.ch.slice(k * 2, k * 2 + 2);
+    if (!two.some(function (d) { return d.some(function (x) { return Math.abs(x) > FLOOR; }); })) return null;
     const len = rg.end - rg.start;
     const out = ctx.createBuffer(2, len, take.rate);
     const fade = Math.min(len, Math.round(0.005 * take.rate));
-    [take.l, take.r].forEach(function (src, ch) {
+    two.forEach(function (src, ch) {
       const d = out.getChannelData(ch);
       const from = Math.max(0, rg.start);
       d.set(src.subarray(from, rg.end), from - rg.start);
