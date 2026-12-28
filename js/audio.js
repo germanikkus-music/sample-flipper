@@ -11,6 +11,9 @@
       SF.master = ctx.createGain();
       SF.master.gain.value = 0.9;
       SF.master.connect(ctx.destination);
+      // Chops go through here, apart from the drums and clicks, so they can be recorded alone.
+      SF.chops = ctx.createGain();
+      SF.chops.connect(SF.master);
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;

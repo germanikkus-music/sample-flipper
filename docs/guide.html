@@ -102,7 +102,7 @@
   .marks span { display: inline-flex; align-items: center; gap: 6px; }
   .marks i { width: 18px; height: 18px; border-radius: 3px; background: #2f9bff; color: #fff; font: 700 10px/18px sans-serif; text-align: center; }
   /* Launchpad page */
-  .lpwrap { display: grid; grid-template-columns: 3.75in 1fr; gap: 20px; align-items: start; margin-bottom: 12px; }
+  .lpwrap { display: grid; grid-template-columns: 3.3in 1fr; gap: 20px; align-items: start; margin-bottom: 12px; }
   .lp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; border-radius: 16px; background: #0e1118; border: 1px solid var(--line); }
   .quad { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .quad i { aspect-ratio: 1; border-radius: 5px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 22%, #12151d);
@@ -255,7 +255,7 @@
       <p class="tip">Only the last 5 unnamed sessions are kept. Saves stay in the browser you made them in.</p></div>
     <div class="how" style="--c: var(--export)"><h3>Take it to the MPC</h3>
       <ol><li>Set <b>Bars</b> to the length you want.</li><li>Press <b>Chops .zip</b>, unzip it, and copy the whole folder to the MPC.</li><li>Load the <b>.xpm</b> on a track, then import the <b>.mpcpattern</b> into that track.</li></ol>
-      <p class="tip">Steps with their own pitch, reverse or length are on extra pads in the next free bank. For a plain audio loop, use <b>Pattern .wav</b> (no drums in it).</p></div>
+      <p class="tip">Steps with their own pitch, reverse or length are on extra pads in the next free bank. For audio instead, use <b>Pattern .wav</b> or <b>Record audio</b> (next page).</p></div>
     <div class="how wide" style="--c: var(--tempo)"><h3>Play along with MPC Desktop</h3>
       <div class="cols"><div><b>Set up once</b><ol><li>On the Mac, open <b>Audio MIDI Setup</b>, then Window → <b>Show MIDI Studio</b>.</li><li>Double-click <b>IAC Driver</b> and tick <b>Device is online</b>.</li><li>In the MPC’s Preferences → <b>MIDI / Sync</b>, set <b>Sync Output</b> to MIDI Clock, and turn on <b>Sync</b> next to the IAC Driver under Output Ports.</li></ol></div>
       <div><b>Every time</b><ol><li>Open the app and click it once (Chrome is silent until you do). Load a sample, tick <b>Follow MPC</b> in the beat panel, and untick <b>Drums with ▶ Play</b> if the MPC has the drums.</li><li>Press Play on the MPC. The pattern starts, stops and changes tempo with it.</li><li>To record, press <b>● Rec</b> first, then Play on the MPC.</li></ol></div></div>
@@ -282,7 +282,15 @@
     <div class="how" style="--c: var(--pads)"><h3>Set it up</h3>
       <ol><li>Plug in the Launchpad and open Sample Flipper in Chrome.</li><li>Press <b>MIDI</b> above the pads and allow it.</li><li>Set the <b>Launchpad</b> menu to <b>All 4 blocks</b>, and pick how far to pitch in <b>Right ±</b>.</li><li>After a reload, click the page once. Chrome keeps it silent until then.</li></ol></div>
     <div class="how" style="--c: var(--seq)"><h3>Good to know</h3>
-      <ol><li>All blocks play the bank on screen. Switch banks to reach chops 17 and up.</li><li><b>● Rec</b> records every block, pitch included. MPC sounds aren’t recorded in Sample Flipper.</li><li>How hard you hit doesn’t change the volume: the Launchpad Mini sends every hit at full.</li></ol></div>
+      <ol><li>All blocks play the bank on screen. Switch banks to reach chops 17 and up.</li><li><b>● Rec</b> records every block as steps, pitch included. MPC sounds aren’t recorded in Sample Flipper.</li><li>How hard you hit doesn’t change the volume: the Launchpad Mini sends every hit at full.</li></ol></div>
+    <div class="how" style="--c: var(--load)"><h3>Record audio for the MPC</h3>
+      <ol><li>Press <b>● Record audio</b> above the pads (<kbd class="k">Y</kbd>) and play. It keeps your own timing, up to 5 minutes.</li><li>Press <b>■ Save audio</b>. The .wav goes to your Downloads, with only the chops in it.</li><li>In the MPC, put the file on an audio track. Made with the pattern, drums or <b>Follow MPC</b> running, it starts on a bar line; otherwise on your first hit.</li></ol></div>
+    <div class="how" style="--c: var(--export)"><h3>If something’s off</h3>
+      <table class="k">
+        <tr><td><b>Lights, no sound</b></td><td>Click the Sample Flipper page once.</td></tr>
+        <tr><td><b>No lights</b></td><td>Press <b>MIDI</b>, then check the Launchpad is on <b>Drums</b> and the menu isn’t set to User page.</td></tr>
+        <tr><td><b>Unwanted MPC</b></td><td>Its track has sounds on that block’s bank. Clear those pads, or use a kit without them.</td></tr>
+      </table></div>
     <div class="how wide" style="--c: var(--flip)"><h3>The Launchpad menu</h3>
       <table class="k">
         <tr><td><b>All 4 blocks</b></td><td>The layout above.</td></tr>
@@ -290,12 +298,6 @@
         <tr><td><b>Bottom left only</b></td><td>Leaves the other three to the MPC’s banks B, C and D.</td></tr>
         <tr><td><b>64 different chops</b></td><td>A bank per block: A bottom left, B top left, C bottom right, D top right.</td></tr>
         <tr><td><b>User page (ch 16)</b></td><td>Chops play only from the Launchpad’s User page. Needs setup (see README).</td></tr>
-      </table></div>
-    <div class="how wide" style="--c: var(--export)"><h3>If something’s off</h3>
-      <table class="k">
-        <tr><td><b>Pads light up, no sound</b></td><td>Click the Sample Flipper page once.</td></tr>
-        <tr><td><b>Nothing lights up</b></td><td>Press <b>MIDI</b>, then check the Launchpad is on <b>Drums</b> and the menu isn’t set to User page.</td></tr>
-        <tr><td><b>MPC plays where it shouldn’t</b></td><td>Its track has sounds on that block’s bank. Clear those pads, or use a kit without them.</td></tr>
       </table></div>
   </div>
   <div class="foot"><span>Sample Flipper · quick guide</span><span>5 / 5</span></div>
@@ -305,7 +307,7 @@
   // Positions in the app's CSS pixels (screenshot is 1180 px wide).
   const SHOT_W = 1180;
   const C = (v) => 'var(--' + v + ')';
-  const topHalf = { y0: 0, y1: 1108, el: 'crop1', legend: 'legend1', items: [
+  const topHalf = { y0: 0, y1: 1119, el: 'crop1', legend: 'legend1', items: [
     { n: 1, c: 'load', x: 809, y: 9, w: 82, h: 40, t: "Projects", d: "Everything saves by itself in this browser. Name a project to keep it, save a copy, reopen an old one, or Save to file for a backup." },
     { n: 2, c: 'load', x: 894, y: 9, w: 109, h: 40, t: "Load sample", d: "Pick a file, or drop one anywhere on the page. Also opens saved .sfproj files." },
     { n: 3, c: 'load', x: 13, y: 53, w: 1154, h: 42, t: "Status", d: "What just happened: chops found, BPM and where it came from, export results, errors." },
@@ -316,27 +318,27 @@
     { n: 8, c: 'nav', x: 607, y: 153, w: 127, h: 40, t: "Zoom − + Fit", d: "Zoom the waveform. Fit shows the whole sample again." },
     { n: 9, c: 'chop', x: 27, y: 198, w: 1126, h: 224, t: "Waveform", d: "Each shaded region is a chop; the flags are markers. Click a chop to hear it, drag a flag to move it." },
     { n: 10, c: 'nav', x: 26, y: 423, w: 1128, h: 63, t: "Overview + info", d: "The whole sample in miniature: click to jump there. Below: length, chops, and the selection in bars." },
-    { n: 11, c: 'pads', x: 26, y: 545, w: 575, h: 34, t: "MIDI · Launchpad · Full level", d: "Click MIDI once to play from a controller. Launchpad picks which of its pads play your chops." },
-    { n: 12, c: 'pads', x: 81, y: 583, w: 466, h: 466, t: "16 pads", d: "One chop per pad, laid out like the MPC. Shows key, length and flips. Bank buttons appear above 16 chops." },
+    { n: 11, c: 'pads', x: 26, y: 518, w: 575, h: 72, t: "Record audio · MIDI · Launchpad", d: "Record audio (Y) saves what you play as a .wav. Click MIDI once to use a controller; Launchpad picks which of its pads play." },
+    { n: 12, c: 'pads', x: 81, y: 594, w: 466, h: 466, t: "16 pads", d: "One chop per pad, laid out like the MPC. Shows key, length and flips. Bank buttons appear above 16 chops." },
     { n: 13, c: 'flip', x: 633, y: 562, w: 521, h: 323, t: "Flip panel", d: "Changes the selected chop everywhere it plays: Reverse, Choke, Pitch, Gain, Fades." },
     { n: 14, c: 'flip', x: 633, y: 844, w: 301, h: 40, t: "Reset · Apply to all · Export chop", d: "Undo this chop’s flips, copy them to every chop, or save just this chop as a WAV." },
   ]};
-  const bottomHalf = { y0: 1108, y1: 1779, el: 'crop2', legend: 'legend2', items: [
-    { n: 15, c: 'tempo', x: 26, y: 1124, w: 400, h: 40, t: "Beat", d: "Drums to play against (B). 13 styles." },
-    { n: 16, c: 'tempo', x: 473, y: 1124, w: 136, h: 40, t: "Tempo", d: "What the drums and pattern play at. Chops are warped to it." },
-    { n: 17, c: 'tempo', x: 619, y: 1130, w: 449, h: 28, t: "Drums · Fills · Drums with Play", d: "Level, a fill every 4th bar, and whether ▶ Play starts the drums too." },
-    { n: 18, c: 'tempo', x: 64, y: 1166, w: 375, h: 40, t: "Warp", d: "How chops fit the Tempo: keep pitch, repitch like a record, or off." },
-    { n: 19, c: 'tempo', x: 449, y: 1172, w: 442, h: 28, t: "Follow MPC · Nudge", d: "Play, stop and tempo come from MPC Desktop (setup on page 4). Nudge shifts the chops earlier or later." },
-    { n: 20, c: 'seq', x: 26, y: 1262, w: 147, h: 40, t: "Play · Rec", d: "Space plays. Rec (T) counts in one bar, then the pads you play land on the nearest step." },
-    { n: 21, c: 'tempo', x: 256, y: 1262, w: 442, h: 40, t: "Sample BPM", d: "The sample’s own tempo. Detect, halve, double, tap, or say how many bars it is." },
-    { n: 22, c: 'seq', x: 755, y: 1262, w: 270, h: 40, t: "Length · Swing", d: "4 bars by default; 1 or 2 give bigger cells. Swing pushes every second 16th later." },
-    { n: 23, c: 'seq', x: 26, y: 1304, w: 404, h: 40, t: "Original · Style · Sound", d: "Original = the loop as it was. Style picks one of 7 flips; Sound adds reversed lead-ins, pitch, rolls, cuts and volume." },
-    { n: 24, c: 'seq', x: 430, y: 1304, w: 249, h: 40, t: "Flip it · ◀ ▶ · Clear", d: "Makes a new flip. ◀ ▶ step back through the last 20 flips and takes." },
-    { n: 25, c: 'flip', x: 35, y: 1355, w: 1108, h: 40, t: "Step editor", d: "Turn on Edit steps (or Shift-click a step), then set its reverse, pitch, volume, roll and length." },
-    { n: 26, c: 'seq', x: 26, y: 1404, w: 1128, h: 271, t: "Step grid", d: "Rows = pads, columns = 16ths. In a cell: ◀ reversed, ▲ ▼ pitch, a number = roll, part-filled = cut short, darker = quieter." },
-    { n: 27, c: 'export', x: 87, y: 1734, w: 555, h: 40, t: "Export options", d: "Bit depth, and whether the zip includes the MPC program (.xpm) and the pattern." },
-    { n: 28, c: 'export', x: 642, y: 1734, w: 96, h: 40, t: "Chops .zip", d: "Every chop as a WAV, plus extra pads for steps with their own sound." },
-    { n: 29, c: 'export', x: 782, y: 1734, w: 159, h: 40, t: "Bars · Pattern .wav", d: "Renders the pattern to one loop-ready WAV, without the drums." },
+  const bottomHalf = { y0: 1119, y1: 1790, el: 'crop2', legend: 'legend2', items: [
+    { n: 15, c: 'tempo', x: 26, y: 1135, w: 400, h: 40, t: "Beat", d: "Drums to play against (B). 13 styles." },
+    { n: 16, c: 'tempo', x: 473, y: 1135, w: 136, h: 40, t: "Tempo", d: "What the drums and pattern play at. Chops are warped to it." },
+    { n: 17, c: 'tempo', x: 619, y: 1141, w: 449, h: 28, t: "Drums · Fills · Drums with Play", d: "Level, a fill every 4th bar, and whether ▶ Play starts the drums too." },
+    { n: 18, c: 'tempo', x: 64, y: 1178, w: 375, h: 40, t: "Warp", d: "How chops fit the Tempo: keep pitch, repitch like a record, or off." },
+    { n: 19, c: 'tempo', x: 449, y: 1184, w: 442, h: 28, t: "Follow MPC · Nudge", d: "Play, stop and tempo come from MPC Desktop (setup on page 4). Nudge shifts the chops earlier or later." },
+    { n: 20, c: 'seq', x: 26, y: 1273, w: 147, h: 40, t: "Play · Rec", d: "Space plays. Rec (T) counts in one bar, then the pads you play land on the nearest step." },
+    { n: 21, c: 'tempo', x: 256, y: 1273, w: 442, h: 40, t: "Sample BPM", d: "The sample’s own tempo. Detect, halve, double, tap, or say how many bars it is." },
+    { n: 22, c: 'seq', x: 755, y: 1273, w: 270, h: 40, t: "Length · Swing", d: "4 bars by default; 1 or 2 give bigger cells. Swing pushes every second 16th later." },
+    { n: 23, c: 'seq', x: 26, y: 1315, w: 404, h: 40, t: "Original · Style · Sound", d: "Original = the loop as it was. Style picks one of 7 flips; Sound adds reversed lead-ins, pitch, rolls, cuts and volume." },
+    { n: 24, c: 'seq', x: 430, y: 1315, w: 249, h: 40, t: "Flip it · ◀ ▶ · Clear", d: "Makes a new flip. ◀ ▶ step back through the last 20 flips and takes." },
+    { n: 25, c: 'flip', x: 35, y: 1366, w: 1101, h: 40, t: "Step editor", d: "Turn on Edit steps (or Shift-click a step), then set its reverse, pitch, volume, roll and length." },
+    { n: 26, c: 'seq', x: 26, y: 1415, w: 1128, h: 271, t: "Step grid", d: "Rows = pads, columns = 16ths. In a cell: ◀ reversed, ▲ ▼ pitch, a number = roll, part-filled = cut short, darker = quieter." },
+    { n: 27, c: 'export', x: 87, y: 1745, w: 555, h: 40, t: "Export options", d: "Bit depth, and whether the zip includes the MPC program (.xpm) and the pattern." },
+    { n: 28, c: 'export', x: 642, y: 1745, w: 96, h: 40, t: "Chops .zip", d: "Every chop as a WAV, plus extra pads for steps with their own sound." },
+    { n: 29, c: 'export', x: 782, y: 1745, w: 159, h: 40, t: "Bars · Pattern .wav", d: "Renders the pattern to one loop-ready WAV, without the drums." },
   ]};
 
   function build(spec) {

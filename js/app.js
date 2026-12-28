@@ -165,7 +165,7 @@
     if (!S.buffer || i < 0 || i >= chopCount()) return;
     const ctx = SF.getContext();
     stopSample();
-    startStep(ctx, SF.master, i, ctx.currentTime, S.voices, st || SF.Step.make());
+    startStep(ctx, SF.chops, i, ctx.currentTime, S.voices, st || SF.Step.make());
     flashPad(i, 0);
   }
 
@@ -187,7 +187,7 @@
     const ctx = SF.getContext();
     const src = ctx.createBufferSource();
     src.buffer = S.buffer;
-    src.connect(SF.master);
+    src.connect(SF.chops);
     // With a selection, play just that range so the trim can be heard first.
     const sel = wf.selection;
     const offset = sel ? sel.a / S.buffer.sampleRate : 0;
@@ -323,7 +323,7 @@
     ['playSample', 'tapMark', 'markMode', 'chopMode', 'sensitivity', 'slices', 'chopBtn', 'clearMarkers',
       'zoomIn', 'zoomOut', 'zoomFit', 'bpmDetect', 'selMode'].forEach(function (id) { $(id).disabled = !has; });
     renderTrim();
-    ['seqPlay', 'recBtn', 'patOriginal', 'patFlip', 'patClear', 'exportChops', 'exportPattern'].forEach(function (id) {
+    ['seqPlay', 'recBtn', 'takeBtn', 'patOriginal', 'patFlip', 'patClear', 'exportChops', 'exportPattern'].forEach(function (id) {
       $(id).disabled = !hasChops;
     });
   }
@@ -852,6 +852,7 @@
     if (beat.on) {
       const n = SF.Beat.steps(S.beatStyle);
       if (beat.step >= n) { beat.step = 0; beat.bar++; } // style changed to 3/4 mid-bar
+      if (beat.step === 0 && !seq.playing) barLine(t);
       SF.Beat.playStep(S.beatStyle, beat.step, beat.bar,
         t + SF.Beat.swingOffset(S.beatStyle, beat.step, S.tempo), S.beatFills);
       beat.ui.push({ t: t, step: beat.step, bar: beat.bar });
@@ -861,12 +862,13 @@
       if (seq.step >= totalSteps()) seq.step = 0;
       const ts = t + (seq.step % 2 ? S.swing * (60 / S.tempo / 4) * 0.5 : 0);
       seq.anchor = { step: seq.step, t: t };
+      if (seq.step % STEPS === 0) barLine(t);
       for (let i = 0; i < chopCount(); i++) {
         const st = S.pattern[i] && S.pattern[i][seq.step];
         if (!st) continue;
         // You just played this one a touch early: don't sound it twice.
         if (seq.skip && seq.skip.chop === i && seq.skip.s === seq.step) { seq.skip = null; continue; }
-        startStep(ctx, SF.master, i, Math.max(ts, ctx.currentTime), S.voices, st);
+        startStep(ctx, SF.chops, i, Math.max(ts, ctx.currentTime), S.voices, st);
         flashPad(i, (ts - ctx.currentTime) * 1000);
       }
       seq.queue.push({ step: seq.step, time: t });
@@ -1093,6 +1095,63 @@
       }
     }
     if (S.selected !== i) selectChop(i, false);
+  }
+
+  // ---------- recording audio ----------
+
+  // Saves what the chops sound like as you play them, with your own timing
+  // (● Rec writes steps into the pattern instead).
+  const take = { state: 'off', rec: null, bars: [], count: 0, t: 0, timer: 0 };
+  const MAX_TAKE = 5 * 60; // seconds
+
+  function barLine(t) {
+    take.bars.push(t);
+    if (take.state === 'off' && take.bars.length > 2) take.bars.shift();
+  }
+
+  function renderTake() {
+    const on = take.state === 'on', b = $('takeBtn');
+    const s = on ? Math.floor((performance.now() - take.t) / 1000) : 0;
+    b.textContent = on ? '■ Save audio ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '● Record audio';
+    b.classList.toggle('rec', on);
+    b.setAttribute('aria-pressed', String(on));
+    if (on && s >= MAX_TAKE) takeButton();
+  }
+
+  async function takeButton() {
+    if (take.state === 'busy' || (take.state === 'off' && !chopCount())) return;
+    const ctx = SF.getContext();
+    if (take.state === 'off') {
+      take.state = 'busy';
+      try {
+        take.rec = await SF.Take.start(ctx, SF.chops);
+      } catch (e) {
+        take.state = 'off';
+        status('Could not record audio: ' + e.message, 'error');
+        return;
+      }
+      take.state = 'on';
+      take.t = performance.now();
+      take.timer = setInterval(renderTake, 250);
+      renderTake();
+      status('Recording audio. Play your chops with your own timing, then press ■ Save audio (Y).');
+      return;
+    }
+    take.state = 'busy';
+    clearInterval(take.timer);
+    const got = await take.rec.stop();
+    const rg = SF.Take.range(got, take.bars, STEPS * stepDur());
+    take.state = 'off';
+    take.rec = null;
+    take.bars = take.bars.slice(-2);
+    renderTake();
+    if (!rg) { status('Nothing was played, so there is no audio to save.', 'error'); return; }
+    const out = SF.Take.cut(ctx, got, rg);
+    const peak = SF.peak(out);
+    const scale = peak > 0.99 ? 0.98 / peak : 1;
+    const file = S.name + '_take' + (++take.count) + (rg.onBar ? '_' + String(S.tempo).replace('.', '_') + 'bpm' : '') + '.wav';
+    SF.download(new Blob([SF.encodeWav(out, bitDepth(), scale)], { type: 'audio/wav' }), file);
+    status('Saved ' + file + ' to your Downloads. It starts ' + (rg.onBar ? 'on a bar line, so put it on a bar in the MPC.' : 'on your first hit.'), 'ok');
   }
 
   // Chrome plays nothing on a page until it has been clicked or typed on, and
@@ -2135,6 +2194,7 @@
 
   // Playing live.
   $('recBtn').addEventListener('click', recButton);
+  $('takeBtn').addEventListener('click', function (e) { e.currentTarget.blur(); takeButton(); });
   $('lpShift').addEventListener('change', function (e) { S.lpShift = +e.target.value; saveBeat(); e.target.blur(); });
   $('launchpad').addEventListener('change', function (e) { setLaunchpad(e.target.value); e.target.blur(); });
   $('mpcSync').addEventListener('change', function (e) {
@@ -2237,6 +2297,8 @@
     if (!S.buffer) return;
     if (k === 't') {
       if (!e.repeat) recButton();
+    } else if (k === 'y') {
+      if (!e.repeat) takeButton();
     } else if (k === ' ') {
       e.preventDefault();
       if (chopCount()) seq.playing || seq.pending ? seqStop() : seqStart();

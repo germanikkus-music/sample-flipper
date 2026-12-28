@@ -382,3 +382,5 @@ body.dragging .drop-overlay { display: flex; }
 .midi-row { flex-wrap: wrap; }
 .midi-row #midiInfo { flex: 1 1 50px; }
 .midi-row select { min-height: 28px; padding: 3px 6px; font-size: 12px; }
+
+.take-btn { min-height: 28px; padding: 3px 10px; font-size: 12px; margin-left: auto; }

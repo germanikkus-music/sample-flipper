@@ -119,6 +119,14 @@ again. After that a double-click works.
      Sync → Input Ports), leave **Track** on, and set the track's MIDI Input
      Port to the Launchpad and its channel to 1.
 
+   **● Record audio** (above the pads, or <kbd>Y</kbd>) saves what you play as
+   a `.wav` with your own timing, instead of steps. Press **■ Save audio** to
+   stop; the file goes to your Downloads. Only the chops are in it, not the
+   drums or count-in clicks. With the pattern, drums or Follow MPC running,
+   the file starts exactly on a bar line and has the Tempo in its name, so it
+   drops onto a bar of an MPC audio track. Otherwise it starts on your first
+   hit. Takes stop and save by themselves after 5 minutes. Needs Chrome.
+
    How hard you hit sets the step's volume unless **Full level** is on. On an
    MPK mini Plus the Play and Record buttons work too.
 8. **Beat**: a drum beat to play your chops against (the same drums as
@@ -258,6 +266,7 @@ js/steps.js           what a step can change, and Flip it's sound changes
 js/midi.js            MIDI controller input
 js/sync.js            follows the MPC's MIDI clock
 js/store.js           saved projects and .sfproj files
+js/take.js            records what you play as audio
 js/waveform.js        waveform, zoom, markers
 js/xpm.js             MPC drum program writer
 js/zip.js             tiny ZIP writer (no libraries)
