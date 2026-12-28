@@ -99,6 +99,8 @@ again. After that a double-click works.
      is its pads A01–A16, so you hear the chop *and* whatever the MPC track has
      there. The top left is its B01–B16: leave those empty and you hear just
      the chop. Pick a block to choose, even mid-beat.
+     The right side is the MPC's alone: C01–C16 at the bottom, D01–D16 at the
+     top. The Guide's last page has a map.
    - **Drums page, bottom left only**: leaves the top left to the MPC too.
    - **Drums page, all 64**: the four blocks are banks A (bottom left), B (top
      left), C (bottom right) and D (top right).

@@ -101,6 +101,17 @@
   .marks { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 11px; }
   .marks span { display: inline-flex; align-items: center; gap: 6px; }
   .marks i { width: 18px; height: 18px; border-radius: 3px; background: #2f9bff; color: #fff; font: 700 10px/18px sans-serif; text-align: center; }
+  /* Launchpad page */
+  .lpwrap { display: grid; grid-template-columns: 4.1in 1fr; gap: 20px; align-items: start; margin-bottom: 16px; }
+  .lp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; border-radius: 16px; background: #0e1118; border: 1px solid var(--line); }
+  .quad { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .quad i { aspect-ratio: 1; border-radius: 5px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 22%, #12151d);
+    font: 600 9px/1 ui-monospace, Menlo, monospace; color: var(--c); display: flex; align-items: center; justify-content: center; }
+  .lpkey { display: grid; gap: 10px; }
+  .lpkey div { border-left: 3px solid var(--c); padding-left: 10px; }
+  .lpkey h4 { margin: 0 0 2px; font-size: 12.5px; color: var(--c); }
+  .lpkey p { margin: 0; font-size: 11px; }
+  .lpkey small { color: var(--dim); font-size: 10px; }
   .foot { position: absolute; bottom: 0.3in; left: 0.45in; right: 0.45in; display: flex; justify-content: space-between; color: #5d6577; font-size: 9px; }
 </style>
 </head>
@@ -195,7 +206,7 @@
       <tr><td>Phone</td><td>Tap pads, pinch to zoom, drag markers. Same features, stacked layout.</td></tr>
     </table>
   </div>
-  <div class="foot"><span>Sample Flipper · ~/Germanikkus/sample-flipper · open index.html</span><span>1 / 4</span></div>
+  <div class="foot"><span>Sample Flipper · ~/Germanikkus/sample-flipper · open index.html</span><span>1 / 5</span></div>
 </section>
 
 <!-- PAGE 2: top of the screen -->
@@ -207,7 +218,7 @@
   </div>
   <div class="shot" style="width: 80%; margin: 0 auto"><div class="crop" id="crop1"></div></div>
   <div class="legend" id="legend1"></div>
-  <div class="foot"><span>Sample Flipper · quick guide</span><span>2 / 4</span></div>
+  <div class="foot"><span>Sample Flipper · quick guide</span><span>2 / 5</span></div>
 </section>
 
 <!-- PAGE 3: bottom of the screen -->
@@ -220,7 +231,7 @@
   <div class="legend" id="legend2"></div>
   <div class="how" style="margin-top: 14px; --c: var(--seq)"><h3>What the marks in the grid mean</h3>
       <div class="marks"><span><i></i>plays as is</span><span><i>◀</i>reversed</span><span><i>▲</i>pitched up</span><span><i>▼</i>pitched down</span><span><i>3</i>roll of 3</span><span><i style="background:linear-gradient(90deg,#2f9bff 62%,#0e1118 62%);border:1px solid #2f9bff"></i>cut short</span><span><i style="background:#1b4f80"></i>quieter</span></div></div>
-  <div class="foot"><span>Sample Flipper · quick guide</span><span>3 / 4</span></div>
+  <div class="foot"><span>Sample Flipper · quick guide</span><span>3 / 5</span></div>
 </section>
 
 <!-- PAGE 4: step by step -->
@@ -248,9 +259,43 @@
     <div class="how wide" style="--c: var(--tempo)"><h3>Play along with MPC Desktop</h3>
       <div class="cols"><div><b>Set up once</b><ol><li>On the Mac, open <b>Audio MIDI Setup</b>, then Window → <b>Show MIDI Studio</b>.</li><li>Double-click <b>IAC Driver</b> and tick <b>Device is online</b>.</li><li>In the MPC’s Preferences → <b>MIDI / Sync</b>, set <b>Sync Output</b> to MIDI Clock, and turn on <b>Sync</b> next to the IAC Driver under Output Ports.</li></ol></div>
       <div><b>Every time</b><ol><li>Open the app and click it once (Chrome is silent until you do). Load a sample, tick <b>Follow MPC</b> in the beat panel, and untick <b>Drums with ▶ Play</b> if the MPC has the drums.</li><li>Press Play on the MPC. The pattern starts, stops and changes tempo with it.</li><li>To record, press <b>● Rec</b> first, then Play on the MPC.</li></ol></div></div>
-      <p class="tip">Chops sound late against the MPC? Set <b>Nudge</b> below 0. <b>Launchpad, Drums page:</b> the bottom-left block plays the chop plus the MPC track’s A01–A16. The top-left block plays the same chop alone, as long as the track’s B01–B16 are empty.</p></div>
+      <p class="tip">Chops sound late against the MPC? Set <b>Nudge</b> below 0. Using a Launchpad? See the next page.</p></div>
   </div>
-  <div class="foot"><span>Sample Flipper · quick guide</span><span>4 / 4</span></div>
+  <div class="foot"><span>Sample Flipper · quick guide</span><span>4 / 5</span></div>
+</section>
+
+<!-- PAGE 5: Launchpad -->
+<section class="page">
+  <div class="pagehead"><span class="logo">SAMPLE<b>FLIPPER</b></span><h2 style="margin:0">Launchpad with the MPC</h2></div>
+  <p class="sub">Press <b>Drums</b> on the Launchpad. With MPC Desktop open too, the block you hit decides what you hear.</p>
+  <div class="lpwrap">
+    <div class="lp"><div class="quad" style="--c:var(--load)"><i>13</i><i>14</i><i>15</i><i>16</i><i>09</i><i>10</i><i>11</i><i>12</i><i>05</i><i>06</i><i>07</i><i>08</i><i>01</i><i>02</i><i>03</i><i>04</i></div><div class="quad" style="--c:var(--nav)"><i>D13</i><i>D14</i><i>D15</i><i>D16</i><i>D09</i><i>D10</i><i>D11</i><i>D12</i><i>D05</i><i>D06</i><i>D07</i><i>D08</i><i>D01</i><i>D02</i><i>D03</i><i>D04</i></div><div class="quad" style="--c:var(--pads)"><i>13</i><i>14</i><i>15</i><i>16</i><i>09</i><i>10</i><i>11</i><i>12</i><i>05</i><i>06</i><i>07</i><i>08</i><i>01</i><i>02</i><i>03</i><i>04</i></div><div class="quad" style="--c:var(--nav)"><i>C13</i><i>C14</i><i>C15</i><i>C16</i><i>C09</i><i>C10</i><i>C11</i><i>C12</i><i>C05</i><i>C06</i><i>C07</i><i>C08</i><i>C01</i><i>C02</i><i>C03</i><i>C04</i></div></div>
+    <div class="lpkey">
+      <div style="--c:var(--load)"><h4>Top left: just the flip</h4><p>The same 16 chops, on their own.</p><small>The MPC hears B01–B16 here, so keep those pads empty on its track.</small></div>
+      <div style="--c:var(--pads)"><h4>Bottom left: flip + MPC</h4><p>The chop, plus whatever the MPC track has on A01–A16.</p><small>Put drums there to layer them under the chops.</small></div>
+      <div style="--c:var(--nav)"><h4>Right side: just the MPC</h4><p>Bottom right plays the track’s C01–C16, top right its D01–D16.</p><small>Silent until the track has sounds on those pads.</small></div>
+    </div>
+  </div>
+  <div class="howto">
+    <div class="how" style="--c: var(--pads)"><h3>Set it up</h3>
+      <ol><li>Plug in the Launchpad and open Sample Flipper in Chrome.</li><li>Press <b>MIDI</b> above the pads and allow it.</li><li>Set the <b>Launchpad</b> menu to <b>Drums page, both left blocks</b>.</li><li>After a reload, click the page once. Chrome keeps it silent until then.</li></ol></div>
+    <div class="how" style="--c: var(--seq)"><h3>Good to know</h3>
+      <ol><li>The left blocks play the bank on screen. Switch banks to reach chops 17 and up.</li><li><b>● Rec</b> records chops from both left blocks. MPC sounds aren’t recorded in Sample Flipper.</li><li>How hard you hit doesn’t change the volume: the Launchpad Mini sends every hit at full.</li></ol></div>
+    <div class="how wide" style="--c: var(--flip)"><h3>The Launchpad menu</h3>
+      <table class="k">
+        <tr><td><b>Drums page, both left blocks</b></td><td>The layout above.</td></tr>
+        <tr><td><b>Drums page, bottom left only</b></td><td>Leaves the top left to the MPC, for a track that uses B01–B16.</td></tr>
+        <tr><td><b>Drums page, all 64</b></td><td>Four different banks: A bottom left, B top left, C bottom right, D top right.</td></tr>
+        <tr><td><b>User page only (ch 16)</b></td><td>Chops play only from the Launchpad’s User page. Needs a custom page made in Novation Components (steps in the README).</td></tr>
+      </table></div>
+    <div class="how wide" style="--c: var(--export)"><h3>If something’s off</h3>
+      <table class="k">
+        <tr><td><b>Pads light up, no sound</b></td><td>Click the Sample Flipper page once.</td></tr>
+        <tr><td><b>Nothing lights up</b></td><td>Press <b>MIDI</b>, then check the Launchpad is on <b>Drums</b> and the menu isn’t set to User page only.</td></tr>
+        <tr><td><b>MPC plays on the top left</b></td><td>Its track has sounds on B01–B16. Clear those pads, or use a kit without them.</td></tr>
+      </table></div>
+  </div>
+  <div class="foot"><span>Sample Flipper · quick guide</span><span>5 / 5</span></div>
 </section>
 
 <script>
