@@ -94,17 +94,20 @@ again. After that a double-click works.
    and keys play the selected pad at other pitches with middle C as recorded.
    After a reload, click the page once: Chrome keeps it silent until then.
    **Launchpad** picks which of its pads play here:
-   - **Drums page, both left blocks** (the default): both play the same 16
-     chops, always the bank on screen. With MPC Desktop open, the bottom left
-     is its pads A01–A16, so you hear the chop *and* whatever the MPC track has
-     there. The top left is its B01–B16: leave those empty and you hear just
-     the chop. Pick a block to choose, even mid-beat.
-     The right side is the MPC's alone: C01–C16 at the bottom, D01–D16 at the
-     top. The Guide's last page has a map.
-   - **Drums page, bottom left only**: leaves the top left to the MPC too.
-   - **Drums page, all 64**: the four blocks are banks A (bottom left), B (top
+   - **All 4 blocks** (the default): every block plays the same 16
+     chops, always the bank on screen. The left side plays them as they are.
+     The right side plays them pitched, up at the top and down at the bottom,
+     by **Right ±** semitones (an octave to start with; pitched-up chops
+     are shorter, pitched-down ones longer). Recording keeps the pitch.
+     With MPC Desktop open, the MPC hears the blocks as its own banks: A
+     bottom left, B top left, C bottom right, D top right. Sounds its track has
+     there play along with the chop, so put drums on A to layer them and leave
+     B, C and D empty to hear just the chops. The Guide's last page has a map.
+   - **Left blocks only**: leaves the right side to the MPC.
+   - **Bottom left only**: leaves the top left to the MPC too.
+   - **64 different chops**: the four blocks are banks A (bottom left), B (top
      left), C (bottom right) and D (top right).
-   - **User page only (ch 16)**: the User page is for Sample Flipper, and
+   - **User page (ch 16)**: the User page is for Sample Flipper, and
      Drums and Keys are left to MPC Desktop. Set the User page up once in
      Novation Components (components.novationmusic.com):
      make a custom mode for the Launchpad Mini MK3 with four **Drum Grids**

@@ -33,7 +33,8 @@
     voices: [],
     history: [],    // buffers before each Keep / Cut, for Undo
     audioId: '',    // changes whenever the audio does (for saving)
-    launchpad: 'left', // which Launchpad pads play here: 'left' (both left blocks, same 16 chops), 'block' (bottom left), 'all' or 'user' (channel 16)
+    launchpad: 'four', // which Launchpad pads play here: 'four' (every block, same 16 chops, right side pitched), 'left' (both left blocks), 'block' (bottom left), 'all' or 'user' (channel 16)
+    lpShift: 12,    // semitones up (top right) and down (bottom right)
     fullLevel: false, // MIDI hits ignore how hard you play
   };
 
@@ -1130,11 +1131,14 @@
         return;
       }
       if (S.launchpad === 'block' && ev.pad > 15) return;
-      if (S.launchpad === 'left') {
+      if (S.launchpad === 'left' || S.launchpad === 'four') {
         // Top left repeats the bottom left's chops. The MPC hears it as B01-B16,
         // so with that bank empty you get the flip without the track's A pads.
-        if (ev.pad > 31) return;
-        hitPad(S.bank * 16 + ev.pad % 16, { vel: vel, ms: ms });
+        // The right side plays them pitched: down at the bottom, up at the top.
+        const block = ev.pad >> 4;
+        if (block > 1 && S.launchpad === 'left') return;
+        const pitch = block < 2 ? 0 : block === 2 ? -S.lpShift : S.lpShift;
+        hitPad(S.bank * 16 + ev.pad % 16, { vel: vel, pitch: pitch, ms: ms });
         return;
       }
       // All 64: each block is always its own bank, whichever is on screen.
@@ -1145,9 +1149,15 @@
     else hitPad(S.selected, { vel: vel, pitch: ev.semis, ms: ms });
   }
 
+  function showLaunchpad() {
+    $('launchpad').value = S.launchpad;
+    $('lpShift').value = S.lpShift;
+    $('lpShiftWrap').hidden = S.launchpad !== 'four';
+  }
+
   function setLaunchpad(v) {
     S.launchpad = v;
-    $('launchpad').value = v;
+    showLaunchpad();
     saveBeat();
   }
 
@@ -1404,7 +1414,7 @@
     try {
       localStorage.setItem('sf.beat', JSON.stringify({
         beatStyle: S.beatStyle, beatLevel: S.beatLevel, beatFills: S.beatFills, beatWithPlay: S.beatWithPlay,
-        warp: S.warp, tempo: S.tempo, tempoSet: S.tempoSet, lpPads: S.launchpad, sync: sync.on, nudge: sync.nudge,
+        warp: S.warp, tempo: S.tempo, tempoSet: S.tempoSet, lpBlocks: S.launchpad, lpShift: S.lpShift, sync: sync.on, nudge: sync.nudge,
       }));
     } catch (e) { /* private mode */ }
   }
@@ -1417,13 +1427,16 @@
     if (typeof p.beatFills === 'boolean') S.beatFills = p.beatFills;
     if (typeof p.beatWithPlay === 'boolean') S.beatWithPlay = p.beatWithPlay;
     if (['stretch', 'repitch', 'off'].indexOf(p.warp) >= 0) S.warp = p.warp;
-    if (['left', 'block', 'all', 'user'].indexOf(p.lpPads) >= 0) S.launchpad = p.lpPads;
+    if ([1, 2, 3, 4, 5, 7, 12].indexOf(p.lpShift) >= 0) S.lpShift = p.lpShift;
+    if (['four', 'left', 'block', 'all', 'user'].indexOf(p.lpBlocks) >= 0) S.launchpad = p.lpBlocks;
+    // Saved by v1.7, where the two left blocks were the default.
+    else if (['block', 'all', 'user'].indexOf(p.lpPads) >= 0) S.launchpad = p.lpPads;
     // Saved by v1.5 or v1.6, where bottom left was simply the default.
     else if (p.launchpad === 'keys' || p.launchpad === 'user') S.launchpad = 'user';
     else if (p.launchpad === 'all') S.launchpad = 'all';
     else if (p.padLock === false) S.launchpad = 'all';
     if (typeof p.nudge === 'number') sync.nudge = p.nudge;
-    $('launchpad').value = S.launchpad;
+    showLaunchpad();
     $('nudge').value = sync.nudge;
     setSync(!!p.sync);
     if (p.tempoSet && p.tempo >= 40 && p.tempo <= 240) { S.tempo = p.tempo; S.tempoSet = true; }
@@ -2122,6 +2135,7 @@
 
   // Playing live.
   $('recBtn').addEventListener('click', recButton);
+  $('lpShift').addEventListener('change', function (e) { S.lpShift = +e.target.value; saveBeat(); e.target.blur(); });
   $('launchpad').addEventListener('change', function (e) { setLaunchpad(e.target.value); e.target.blur(); });
   $('mpcSync').addEventListener('change', function (e) {
     setSync(e.target.checked);

@@ -102,7 +102,7 @@
   .marks span { display: inline-flex; align-items: center; gap: 6px; }
   .marks i { width: 18px; height: 18px; border-radius: 3px; background: #2f9bff; color: #fff; font: 700 10px/18px sans-serif; text-align: center; }
   /* Launchpad page */
-  .lpwrap { display: grid; grid-template-columns: 4.1in 1fr; gap: 20px; align-items: start; margin-bottom: 16px; }
+  .lpwrap { display: grid; grid-template-columns: 3.75in 1fr; gap: 20px; align-items: start; margin-bottom: 12px; }
   .lp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; border-radius: 16px; background: #0e1118; border: 1px solid var(--line); }
   .quad { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .quad i { aspect-ratio: 1; border-radius: 5px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 22%, #12151d);
@@ -267,32 +267,35 @@
 <!-- PAGE 5: Launchpad -->
 <section class="page">
   <div class="pagehead"><span class="logo">SAMPLE<b>FLIPPER</b></span><h2 style="margin:0">Launchpad with the MPC</h2></div>
-  <p class="sub">Press <b>Drums</b> on the Launchpad. With MPC Desktop open too, the block you hit decides what you hear.</p>
+  <p class="sub">Press <b>Drums</b> on the Launchpad. Every block plays the same 16 chops; the block you hit decides how they sound.</p>
   <div class="lpwrap">
-    <div class="lp"><div class="quad" style="--c:var(--load)"><i>13</i><i>14</i><i>15</i><i>16</i><i>09</i><i>10</i><i>11</i><i>12</i><i>05</i><i>06</i><i>07</i><i>08</i><i>01</i><i>02</i><i>03</i><i>04</i></div><div class="quad" style="--c:var(--nav)"><i>D13</i><i>D14</i><i>D15</i><i>D16</i><i>D09</i><i>D10</i><i>D11</i><i>D12</i><i>D05</i><i>D06</i><i>D07</i><i>D08</i><i>D01</i><i>D02</i><i>D03</i><i>D04</i></div><div class="quad" style="--c:var(--pads)"><i>13</i><i>14</i><i>15</i><i>16</i><i>09</i><i>10</i><i>11</i><i>12</i><i>05</i><i>06</i><i>07</i><i>08</i><i>01</i><i>02</i><i>03</i><i>04</i></div><div class="quad" style="--c:var(--nav)"><i>C13</i><i>C14</i><i>C15</i><i>C16</i><i>C09</i><i>C10</i><i>C11</i><i>C12</i><i>C05</i><i>C06</i><i>C07</i><i>C08</i><i>C01</i><i>C02</i><i>C03</i><i>C04</i></div></div>
+    <div class="lp"><div class="quad" style="--c:var(--load)"><i>13</i><i>14</i><i>15</i><i>16</i><i>09</i><i>10</i><i>11</i><i>12</i><i>05</i><i>06</i><i>07</i><i>08</i><i>01</i><i>02</i><i>03</i><i>04</i></div><div class="quad" style="--c:var(--flip)"><i>13</i><i>14</i><i>15</i><i>16</i><i>09</i><i>10</i><i>11</i><i>12</i><i>05</i><i>06</i><i>07</i><i>08</i><i>01</i><i>02</i><i>03</i><i>04</i></div><div class="quad" style="--c:var(--pads)"><i>13</i><i>14</i><i>15</i><i>16</i><i>09</i><i>10</i><i>11</i><i>12</i><i>05</i><i>06</i><i>07</i><i>08</i><i>01</i><i>02</i><i>03</i><i>04</i></div><div class="quad" style="--c:var(--chop)"><i>13</i><i>14</i><i>15</i><i>16</i><i>09</i><i>10</i><i>11</i><i>12</i><i>05</i><i>06</i><i>07</i><i>08</i><i>01</i><i>02</i><i>03</i><i>04</i></div></div>
     <div class="lpkey">
-      <div style="--c:var(--load)"><h4>Top left: just the flip</h4><p>The same 16 chops, on their own.</p><small>The MPC hears B01–B16 here, so keep those pads empty on its track.</small></div>
-      <div style="--c:var(--pads)"><h4>Bottom left: flip + MPC</h4><p>The chop, plus whatever the MPC track has on A01–A16.</p><small>Put drums there to layer them under the chops.</small></div>
-      <div style="--c:var(--nav)"><h4>Right side: just the MPC</h4><p>Bottom right plays the track’s C01–C16, top right its D01–D16.</p><small>Silent until the track has sounds on those pads.</small></div>
+      <div style="--c:var(--load)"><h4>Top left: just the flip</h4><p>The 16 chops as they are.</p><small>The MPC hears B01–B16.</small></div>
+      <div style="--c:var(--pads)"><h4>Bottom left: flip + MPC drums</h4><p>The 16 chops, plus the drums on the MPC track’s A01–A16.</p></div>
+      <div style="--c:var(--flip)"><h4>Top right: pitched up</h4><p>The same chops, higher and shorter.</p><small>The MPC hears D01–D16.</small></div>
+      <div style="--c:var(--chop)"><h4>Bottom right: pitched down</h4><p>The same chops, lower and longer.</p><small>The MPC hears C01–C16.</small></div>
+      <div style="--c:var(--line)"><p>Keep banks B, C and D empty on the MPC track to hear just the chops there. Copy its drums to one of them to layer that block too.</p></div>
     </div>
   </div>
   <div class="howto">
     <div class="how" style="--c: var(--pads)"><h3>Set it up</h3>
-      <ol><li>Plug in the Launchpad and open Sample Flipper in Chrome.</li><li>Press <b>MIDI</b> above the pads and allow it.</li><li>Set the <b>Launchpad</b> menu to <b>Drums page, both left blocks</b>.</li><li>After a reload, click the page once. Chrome keeps it silent until then.</li></ol></div>
+      <ol><li>Plug in the Launchpad and open Sample Flipper in Chrome.</li><li>Press <b>MIDI</b> above the pads and allow it.</li><li>Set the <b>Launchpad</b> menu to <b>All 4 blocks</b>, and pick how far to pitch in <b>Right ±</b>.</li><li>After a reload, click the page once. Chrome keeps it silent until then.</li></ol></div>
     <div class="how" style="--c: var(--seq)"><h3>Good to know</h3>
-      <ol><li>The left blocks play the bank on screen. Switch banks to reach chops 17 and up.</li><li><b>● Rec</b> records chops from both left blocks. MPC sounds aren’t recorded in Sample Flipper.</li><li>How hard you hit doesn’t change the volume: the Launchpad Mini sends every hit at full.</li></ol></div>
+      <ol><li>All blocks play the bank on screen. Switch banks to reach chops 17 and up.</li><li><b>● Rec</b> records every block, pitch included. MPC sounds aren’t recorded in Sample Flipper.</li><li>How hard you hit doesn’t change the volume: the Launchpad Mini sends every hit at full.</li></ol></div>
     <div class="how wide" style="--c: var(--flip)"><h3>The Launchpad menu</h3>
       <table class="k">
-        <tr><td><b>Drums page, both left blocks</b></td><td>The layout above.</td></tr>
-        <tr><td><b>Drums page, bottom left only</b></td><td>Leaves the top left to the MPC, for a track that uses B01–B16.</td></tr>
-        <tr><td><b>Drums page, all 64</b></td><td>Four different banks: A bottom left, B top left, C bottom right, D top right.</td></tr>
-        <tr><td><b>User page only (ch 16)</b></td><td>Chops play only from the Launchpad’s User page. Needs a custom page made in Novation Components (steps in the README).</td></tr>
+        <tr><td><b>All 4 blocks</b></td><td>The layout above.</td></tr>
+        <tr><td><b>Left blocks only</b></td><td>Leaves the right side to the MPC’s banks C and D.</td></tr>
+        <tr><td><b>Bottom left only</b></td><td>Leaves the other three to the MPC’s banks B, C and D.</td></tr>
+        <tr><td><b>64 different chops</b></td><td>A bank per block: A bottom left, B top left, C bottom right, D top right.</td></tr>
+        <tr><td><b>User page (ch 16)</b></td><td>Chops play only from the Launchpad’s User page. Needs setup (see README).</td></tr>
       </table></div>
     <div class="how wide" style="--c: var(--export)"><h3>If something’s off</h3>
       <table class="k">
         <tr><td><b>Pads light up, no sound</b></td><td>Click the Sample Flipper page once.</td></tr>
-        <tr><td><b>Nothing lights up</b></td><td>Press <b>MIDI</b>, then check the Launchpad is on <b>Drums</b> and the menu isn’t set to User page only.</td></tr>
-        <tr><td><b>MPC plays on the top left</b></td><td>Its track has sounds on B01–B16. Clear those pads, or use a kit without them.</td></tr>
+        <tr><td><b>Nothing lights up</b></td><td>Press <b>MIDI</b>, then check the Launchpad is on <b>Drums</b> and the menu isn’t set to User page.</td></tr>
+        <tr><td><b>MPC plays where it shouldn’t</b></td><td>Its track has sounds on that block’s bank. Clear those pads, or use a kit without them.</td></tr>
       </table></div>
   </div>
   <div class="foot"><span>Sample Flipper · quick guide</span><span>5 / 5</span></div>

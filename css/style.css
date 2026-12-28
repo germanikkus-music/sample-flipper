@@ -380,5 +380,5 @@ body.dragging .drop-overlay { display: flex; }
 .sync-info.live { color: var(--cyan); }
 
 .midi-row { flex-wrap: wrap; }
-.midi-row #midiInfo { flex: 1 1 120px; }
+.midi-row #midiInfo { flex: 1 1 50px; }
 .midi-row select { min-height: 28px; padding: 3px 6px; font-size: 12px; }
