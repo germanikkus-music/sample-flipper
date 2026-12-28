@@ -283,7 +283,12 @@ output { font-variant-numeric: tabular-nums; color: var(--text); font-size: 12px
 .cell.beat { background: #151a26; }
 /* A violet line between bars. */
 .cell.bar { box-shadow: -2px 0 0 0 rgba(163, 91, 255, 0.55); }
-.cell.on { background: var(--c); border-color: var(--c); }
+.cell { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; font-size: 9px; line-height: 1; font-weight: 700; overflow: hidden; text-align: center; }
+.cell.on { background: color-mix(in srgb, var(--c) var(--v, 100%), #0e1118); border-color: var(--c); }
+/* A step that is cut short fills only part of its cell. */
+.cell.on.short { background: linear-gradient(90deg, color-mix(in srgb, var(--c) var(--v, 100%), #0e1118) 62%, #0e1118 62%); }
+.cell.sel { outline: 2px solid #ffe45c; outline-offset: 0; }
+.seq.editing .cell.on { cursor: pointer; border-color: #ffe45c; }
 .cell.bar.on { box-shadow: -2px 0 0 0 rgba(163, 91, 255, 0.55), 0 0 6px color-mix(in srgb, var(--c) 60%, transparent); }
 .cell.on:not(.bar) { box-shadow: 0 0 6px color-mix(in srgb, var(--c) 60%, transparent); }
 .cell.now { outline: 1px solid rgba(255, 255, 255, 0.75); outline-offset: -1px; }
@@ -342,3 +347,29 @@ body.dragging .drop-overlay { display: flex; }
 }
 .check.small { font-size: 12px; color: var(--dim); }
 .flip-count { min-width: 30px; text-align: center; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+/* Step editor */
+.step-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.step-edit.off > :not(#editSteps) { opacity: 0.4; }
+.step-name { font-family: ui-monospace, Menlo, monospace; font-size: 12px; min-width: 128px; color: #ffe45c; }
+.step-edit.off .step-name { color: var(--dim); }
+.step-edit output { min-width: 38px; }
+
+/* Recording and MIDI */
+.rec-btn { color: var(--danger); min-width: 70px; }
+.rec-btn.rec { background: var(--danger); border-color: var(--danger); color: #fff; box-shadow: 0 0 14px rgba(255, 92, 122, 0.5); }
+.midi-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12px; min-width: 0; }
+.midi-row #midiInfo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.midi-row .btn { min-height: 28px; padding: 3px 10px; font-size: 12px; }
+
+/* Projects */
+.proj-btn { max-width: 240px; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+.proj-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); width: min(620px, calc(100vw - 32px)); max-height: 80vh; padding: 16px; }
+.proj-dialog::backdrop { background: rgba(5, 6, 9, 0.7); }
+.proj-dialog input[type="text"] { flex: 1 1 200px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: inherit; min-height: 34px; }
+.proj-list { margin-top: 12px; display: grid; gap: 6px; }
+.proj-row { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.proj-row.open { border-color: rgba(34, 229, 255, 0.5); }
+.proj-info { flex: 1; min-width: 0; display: grid; }
+.proj-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-info span { color: var(--dim); font-size: 12px; }

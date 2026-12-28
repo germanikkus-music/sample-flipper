@@ -15,7 +15,8 @@
     markers: [],
     flips: [],      // per chop index
     cache: [],      // processed AudioBuffers per chop index
-    pattern: [],    // pattern[chop] = Array(16 * bars) of booleans
+    pattern: [],    // pattern[chop] = Array(16 * bars) of steps (null = off, see steps.js)
+    step: null,     // the step open in the step editor: { chop, s }
     bars: 4,        // pattern length (4 bars by default)
     selected: -1,
     bank: 0,
@@ -31,6 +32,8 @@
     swing: 0,
     voices: [],
     history: [],    // buffers before each Keep / Cut, for Undo
+    audioId: '',    // changes whenever the audio does (for saving)
+    fullLevel: false, // MIDI hits ignore how hard you play
   };
 
   // ---------- helpers ----------
@@ -42,7 +45,7 @@
   }
 
   function padName(i) {
-    return 'ABCD'[Math.floor(i / 16)] + String(i % 16 + 1).padStart(2, '0');
+    return 'ABCDEFGH'[Math.floor(i / 16)] + String(i % 16 + 1).padStart(2, '0');
   }
 
   function chopColor(i) {
@@ -73,29 +76,40 @@
     return sec < 10 ? sec.toFixed(3) + 's' : sec.toFixed(2) + 's';
   }
 
-  function chopBuffer(i) {
-    if (!S.cache[i]) {
+  // rev: the other way round from how the pad is set.
+  function chopBuffer(i, rev) {
+    const c = S.cache[i] || (S.cache[i] = {});
+    const key = rev ? 'rev' : 'fwd';
+    if (!c[key]) {
       const r = chopRange(i);
-      S.cache[i] = SF.processChop(S.buffer, r[0], r[1], S.flips[i]);
+      const f = S.flips[i];
+      c[key] = SF.processChop(S.buffer, r[0], r[1], rev ? Object.assign({}, f, { reverse: !f.reverse }) : f);
     }
-    return S.cache[i];
+    return c[key];
   }
 
   // ---------- playback ----------
 
+  function stepDur() { return 60 / S.tempo / 4; }
+
+  // A step that plays its chop backwards and cuts it short plays the front of
+  // the chop reversed, so it swells up into the hit instead of missing it.
+  function playsTail(i, st) { return st.rev && !S.flips[i].reverse; }
+
+  const EDGE = 0.004; // fade on a cut edge, so it doesn't click
+
   // Shared by live playback and offline rendering so both sound the same.
-  function startVoice(ctx, dest, i, when, voices) {
+  // len: seconds to play (0 = the whole chop).
+  function startVoice(ctx, dest, i, when, voices, st, len) {
+    st = st || SF.Step.make();
     const f = S.flips[i];
-    const vb = voiceBuffer(i); // warped to the Tempo
+    const vb = voiceBuffer(i, st.rev); // warped to the Tempo
     const buf = vb.buf;
-    const rate = vb.rate;
+    const rate = vb.rate * SF.rateFromSemis(st.pitch);
     if (f.choke) {
       for (const v of voices) {
-        if (!v.choke || v.end <= when || v.start > when) continue;
-        v.gain.gain.setValueAtTime(1, when);
-        v.gain.gain.linearRampToValueAtTime(0, when + 0.008);
-        try { v.src.stop(when + 0.01); } catch (e) { /* already stopped */ }
-        v.end = when + 0.01;
+        if (!v.choke || v.end - EDGE <= when || v.start > when) continue;
+        cutVoice(v, when, 0.008);
       }
     }
     const src = ctx.createBufferSource();
@@ -104,20 +118,53 @@
     const gain = ctx.createGain();
     src.connect(gain);
     gain.connect(dest);
-    src.start(when);
-    const v = { src: src, gain: gain, choke: f.choke, start: when, end: when + buf.duration / rate };
+    const full = buf.duration / rate;
+    const v = { src: src, gain: gain, level: st.vel, choke: f.choke, start: when, end: when + full };
+    gain.gain.setValueAtTime(st.vel, when);
+    let offset = 0;
+    if (len && len < full) {
+      v.end = when + len;
+      if (playsTail(i, st)) {
+        offset = buf.duration - len * rate;
+        gain.gain.setValueAtTime(0, when);
+        gain.gain.linearRampToValueAtTime(st.vel, when + EDGE);
+      }
+      gain.gain.setValueAtTime(st.vel, Math.max(when + EDGE, v.end - EDGE));
+      gain.gain.linearRampToValueAtTime(0, Math.max(when + 2 * EDGE, v.end));
+      src.start(when, offset);
+      src.stop(v.end + 0.01);
+    } else {
+      src.start(when);
+    }
     voices.push(v);
     // Drop finished voices so the list stays short.
     for (let k = voices.length - 1; k >= 0; k--) if (voices[k].end < when - 1) voices.splice(k, 1);
     return v;
   }
 
-  function playChop(i, when) {
+  function cutVoice(v, when, fade) {
+    const g = v.gain.gain;
+    g.cancelScheduledValues(when);
+    g.setValueAtTime(v.level, when);
+    g.linearRampToValueAtTime(0, when + fade);
+    try { v.src.stop(when + fade + 0.002); } catch (e) { /* already stopped */ }
+    v.end = when + fade + 0.002;
+  }
+
+  // All the hits of one step (more than one for a roll).
+  function startStep(ctx, dest, i, when, voices, st) {
+    const d = stepDur();
+    SF.Step.hits(st).forEach(function (h) {
+      startVoice(ctx, dest, i, when + h.at * d, voices, st, h.len * d);
+    });
+  }
+
+  function playChop(i, st) {
     if (!S.buffer || i < 0 || i >= chopCount()) return;
     const ctx = SF.getContext();
     stopSample();
-    startVoice(ctx, SF.master, i, when || ctx.currentTime, S.voices);
-    flashPad(i, when ? (when - ctx.currentTime) * 1000 : 0);
+    startStep(ctx, SF.master, i, ctx.currentTime, S.voices, st || SF.Step.make());
+    flashPad(i, 0);
   }
 
   function flashPad(i, delayMs) {
@@ -191,7 +238,7 @@
     S.flips.length = Math.min(S.flips.length, n);
     for (let i = 0; i < n; i++) if (!S.flips[i]) S.flips[i] = Object.assign({}, DEFAULT_FLIP);
     S.pattern.length = Math.min(S.pattern.length, n);
-    for (let i = 0; i < n; i++) if (!S.pattern[i]) S.pattern[i] = new Array(totalSteps()).fill(false);
+    for (let i = 0; i < n; i++) if (!S.pattern[i]) S.pattern[i] = new Array(totalSteps()).fill(null);
     S.cache = [];
     if (S.selected >= n) S.selected = n - 1;
     if (S.bank * 16 >= Math.max(16, n)) S.bank = 0;
@@ -211,7 +258,7 @@
     S.markers.splice(idx, 0, p);
     const base = idx > 0 ? S.flips[idx - 1] : DEFAULT_FLIP;
     S.flips.splice(idx, 0, Object.assign({}, base));
-    S.pattern.splice(idx, 0, new Array(totalSteps()).fill(false));
+    S.pattern.splice(idx, 0, new Array(totalSteps()).fill(null));
     S.selected = idx;
     syncChops(true);
   }
@@ -274,7 +321,7 @@
     ['playSample', 'tapMark', 'markMode', 'chopMode', 'sensitivity', 'slices', 'chopBtn', 'clearMarkers',
       'zoomIn', 'zoomOut', 'zoomFit', 'bpmDetect', 'selMode'].forEach(function (id) { $(id).disabled = !has; });
     renderTrim();
-    ['seqPlay', 'patOriginal', 'patFlip', 'patClear', 'exportChops', 'exportPattern'].forEach(function (id) {
+    ['seqPlay', 'recBtn', 'patOriginal', 'patFlip', 'patClear', 'exportChops', 'exportPattern'].forEach(function (id) {
       $(id).disabled = !hasChops;
     });
   }
@@ -349,7 +396,7 @@
         if (has) {
           btn.addEventListener('pointerdown', function (e) {
             e.preventDefault();
-            selectChop(i, true);
+            hitPad(i, { ms: e.timeStamp });
           });
         }
         el.appendChild(btn);
@@ -394,6 +441,7 @@
     const el = $('seq');
     el.innerHTML = '';
     const n = chopCount();
+    renderStep();
     if (!n) {
       el.innerHTML = '<div class="seq-empty">Load and chop a sample to build a pattern.</div>';
       return;
@@ -424,20 +472,83 @@
       label.addEventListener('click', function () { selectChop(i, true); });
       row.appendChild(label);
       for (let s = 0; s < total; s++) {
-        const k = s % STEPS;
         const cell = document.createElement('button');
-        cell.className = 'cell' + (k % 4 === 0 ? ' beat' : '') + (k === 0 && s ? ' bar' : '') + (S.pattern[i][s] ? ' on' : '');
+        cell.dataset.chop = i;
         cell.dataset.step = s;
-        cell.setAttribute('aria-label', padName(i) + ' bar ' + (Math.floor(s / STEPS) + 1) + ' step ' + (k + 1));
-        cell.addEventListener('click', function () {
-          S.pattern[i][s] = !S.pattern[i][s];
-          cell.classList.toggle('on', S.pattern[i][s]);
-          if (S.pattern[i][s] && !seq.playing) playChop(i);
-        });
+        paintCell(cell, i, s);
+        cell.addEventListener('click', function (e) { cellClick(i, s, e.shiftKey || editSteps); });
+        cell.addEventListener('contextmenu', function (e) { e.preventDefault(); cellClick(i, s, true); });
         row.appendChild(cell);
       }
       el.appendChild(row);
     }
+  }
+
+  function cellAt(i, s) {
+    return document.querySelector('.cell[data-chop="' + i + '"][data-step="' + s + '"]');
+  }
+
+  function paintCell(cell, i, s) {
+    if (!cell) return;
+    const st = S.pattern[i][s];
+    const k = s % STEPS;
+    let mark = '';
+    if (st) mark = st.rev ? '◀' : st.roll > 1 ? String(st.roll) : st.pitch > 0 ? '▲' : st.pitch < 0 ? '▼' : '';
+    const now = cell.classList.contains('now');
+    cell.className = 'cell' + (k % 4 === 0 ? ' beat' : '') + (k === 0 && s ? ' bar' : '') + (st ? ' on' : '') +
+      (st && st.len ? ' short' : '') + (S.step && S.step.chop === i && S.step.s === s ? ' sel' : '') + (now ? ' now' : '');
+    cell.textContent = mark;
+    cell.style.setProperty('--v', st ? Math.round(35 + 65 * st.vel) + '%' : '');
+    const name = padName(i) + ' bar ' + (Math.floor(s / STEPS) + 1) + ' step ' + (k + 1);
+    const how = st ? SF.Step.label(st) : '';
+    cell.setAttribute('aria-label', name + (how ? ': ' + how : ''));
+    cell.title = how;
+  }
+
+  // A click turns a step on or off. With Edit steps on (or Shift-click, or
+  // right-click) it opens the step in the step editor instead.
+  let editSteps = false;
+  function cellClick(i, s, edit) {
+    const row = S.pattern[i];
+    if (row[s] && !edit) {
+      row[s] = null;
+      if (S.step && S.step.chop === i && S.step.s === s) selectStep(-1);
+      paintCell(cellAt(i, s), i, s);
+      return;
+    }
+    if (!row[s]) row[s] = SF.Step.make();
+    selectStep(i, s);
+    if (!seq.playing) playChop(i, row[s]);
+  }
+
+  function selectStep(i, s) {
+    const old = S.step;
+    S.step = i >= 0 ? { chop: i, s: s } : null;
+    if (old && S.pattern[old.chop]) paintCell(cellAt(old.chop, old.s), old.chop, old.s);
+    renderStep();
+  }
+
+  function openStep() {
+    const e = S.step;
+    return e && S.pattern[e.chop] ? S.pattern[e.chop][e.s] || null : null;
+  }
+
+  function renderStep() {
+    const st = openStep();
+    if (!st) S.step = null;
+    $('stepEdit').classList.toggle('off', !st);
+    ['stRev', 'stPitch', 'stVel', 'stRoll', 'stLen', 'stReset'].forEach(function (id) { $(id).disabled = !st; });
+    const e = S.step;
+    $('stepName').textContent = st ? padName(e.chop) + ' · bar ' + (Math.floor(e.s / STEPS) + 1) + ' step ' + (e.s % STEPS + 1) : 'no step';
+    const v = st || SF.Step.make();
+    $('stRev').checked = v.rev;
+    $('stPitch').value = v.pitch;
+    $('stVel').value = Math.round(v.vel * 100);
+    $('stRoll').value = String(v.roll);
+    $('stLen').value = String(v.len);
+    $('oStPitch').textContent = (v.pitch > 0 ? '+' : '') + v.pitch + ' st';
+    $('oStVel').textContent = Math.round(v.vel * 100) + '%';
+    if (st) paintCell(cellAt(e.chop, e.s), e.chop, e.s);
   }
 
   // Changing the length keeps what's there; a longer pattern repeats it.
@@ -447,12 +558,13 @@
     const total = totalSteps();
     S.pattern = S.pattern.map(function (row) {
       const out = new Array(total);
-      for (let s = 0; s < total; s++) out[s] = !!row[s % old];
+      for (let s = 0; s < total; s++) out[s] = SF.Step.copy(row[s % old]);
       return out;
     });
     $('seqLen').value = String(n);
     $('bars').value = String(n);
     if (seq.playing && seq.step >= total) seq.step = 0;
+    if (S.step && S.step.s >= total) S.step = null;
     renderSeq();
   }
 
@@ -477,10 +589,13 @@
   }
 
   // Writes a one-chop-per-step grid into the pattern (clearing everything else).
-  function setPatternFromGrid(grid) {
+  // hits: from SF.flipSound, or left out for plain steps.
+  function setPatternFromGrid(grid, hits) {
+    hits = hits || SF.flipSound(grid, 'off');
     S.pattern = [];
-    for (let i = 0; i < chopCount(); i++) S.pattern.push(new Array(totalSteps()).fill(false));
-    grid.forEach(function (c, st) { if (c >= 0 && c < chopCount()) S.pattern[c][st] = true; });
+    S.step = null;
+    for (let i = 0; i < chopCount(); i++) S.pattern.push(new Array(totalSteps()).fill(null));
+    hits.forEach(function (h, s) { if (h && h.chop < chopCount()) S.pattern[h.chop][s] = h.step; });
     renderSeq();
   }
 
@@ -559,14 +674,26 @@
     // Bars 1 and 3 keep the original, bars 2 and 4 answer with a flip.
     callresp: function (pool, total, orig) {
       const answer = FLIP_STYLES.random(pool, total);
-      const half = total <= STEPS ? STEPS / 2 : STEPS; // 1 bar: call and answer are half a bar each
-      return orig.map(function (c, s) { return Math.floor(s / half) % 2 ? answer[s] : c; });
+      return orig.map(function (c, s) { return isCall(s, total) ? c : answer[s]; });
     },
   };
   const FLIP_NAMES = {
     random: 'Random', shuffle: 'Shuffle', stab: 'Chop & stab', stutter: 'Stutter',
     half: 'Half-time', reverse: 'Reverse order', callresp: 'Call & response',
+    original: 'Original', edit: 'Your edit', clear: 'Cleared', take: 'Take',
   };
+
+  // Call & response: bars 1 and 3 call. In a 1-bar pattern each is half a bar.
+  function isCall(s, total) {
+    return Math.floor(s / (total <= STEPS ? STEPS / 2 : STEPS)) % 2 === 0;
+  }
+
+  // How long a chop plays, in 16ths at the Tempo.
+  function chopSteps(i) {
+    const r = chopRange(i);
+    const bpm = S.warp === 'off' ? S.tempo : S.bpm;
+    return (r[1] - r[0]) / S.buffer.sampleRate / SF.rateFromSemis(S.flips[i].pitch) / (60 / bpm / 4);
+  }
 
   // Chops from other banks map onto the pool by their pad number.
   function poolIndex(pool, c) {
@@ -584,18 +711,39 @@
     for (let i = first; i < Math.min(chopCount(), first + 16); i++) pool.push(i);
     if (!pool.length) return;
     const style = $('flipStyle').value;
-    // Keep any edits made to the flip that's showing before adding a new one.
+    const total = totalSteps();
+    keepShowing();
+    const grid = FLIP_STYLES[style](pool, total, originalGrid());
+    // The calls in Call & response stay as they were recorded.
+    const locked = style === 'callresp' ? function (s) { return isCall(s, total); } : null;
+    setPatternFromGrid(grid, SF.flipSound(grid, $('flipSound').value, chopSteps, locked));
+    addToHistory(style);
+    prewarm(false);
+    status('Flip ' + (flipHistory.at + 1) + ': ' + FLIP_NAMES[style] + '. Hit Play, Flip it again, or use ◀ ▶ to go back to an earlier flip.', 'ok');
+  }
+
+  // Before the pattern is replaced: keep the edits made to the flip that's
+  // showing. With no flips yet, a pattern you built by hand becomes the first.
+  function keepShowing() {
+    setRecording(false);
     saveFlip();
-    setPatternFromGrid(FLIP_STYLES[style](pool, totalSteps(), originalGrid()));
+    if (flipHistory.list.length || !S.pattern.some(function (r) { return r.some(Boolean); })) return;
+    const now = JSON.stringify(SF.Step.pack(S.pattern));
+    const orig = [];
+    originalGrid().forEach(function (c, s) { if (c >= 0) orig.push([c, s]); });
+    orig.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    if (now !== JSON.stringify(orig)) addToHistory('edit');
+  }
+
+  function addToHistory(style) {
     flipHistory.list = flipHistory.list.slice(0, flipHistory.at + 1);
     flipHistory.list.push({ style: style, pattern: copyPattern() });
     if (flipHistory.list.length > MAX_FLIPS) flipHistory.list.shift();
     flipHistory.at = flipHistory.list.length - 1;
     renderFlipNav();
-    status('Flip ' + (flipHistory.at + 1) + ': ' + FLIP_NAMES[style] + '. Hit Play, Flip it again, or use ◀ ▶ to go back to an earlier flip.', 'ok');
   }
 
-  function copyPattern() { return S.pattern.map(function (r) { return r.slice(); }); }
+  function copyPattern() { return SF.Step.copyPattern(S.pattern); }
 
   function saveFlip() {
     const f = flipHistory.list[flipHistory.at];
@@ -604,7 +752,9 @@
 
   function showFlip(at) {
     if (at < 0 || at >= flipHistory.list.length) return;
+    setRecording(false);
     saveFlip();
+    S.step = null;
     flipHistory.at = at;
     const f = flipHistory.list[at];
     // A flip made at another length is repeated or cut to fit, like Length does.
@@ -613,8 +763,8 @@
     S.pattern = [];
     for (let i = 0; i < chopCount(); i++) {
       const row = f.pattern[i];
-      const out = new Array(total).fill(false);
-      if (row) for (let s = 0; s < total; s++) out[s] = !!row[s % row.length];
+      const out = new Array(total).fill(null);
+      if (row) for (let s = 0; s < total; s++) out[s] = SF.Step.copy(row[s % row.length]);
       S.pattern.push(out);
     }
     renderSeq();
@@ -645,7 +795,7 @@
 
   const seq = { playing: false, pending: false, step: 0, queue: [], withBeat: false };
   const beat = { on: false, pending: false, step: 0, bar: 0, ui: [], taps: [] };
-  const clock = { running: false, next: 0, timer: 0 };
+  const clock = { running: false, next: 0, timer: 0, count: 0 };
 
   // For the offline render (Pattern .wav): step k of a pattern starting at base.
   function stepTime(stepIndex, base) {
@@ -658,6 +808,9 @@
     const ctx = SF.getContext();
     clock.running = true;
     clock.next = ctx.currentTime + 0.06;
+    // After a count-in, a hit just before bar 1 still counts as bar 1.
+    if (clock.count) seq.anchor = { step: 0, t: clock.next + clock.count * stepDur() };
+    seq.startT = seq.anchor ? seq.anchor.t : Infinity;
     clock.timer = setInterval(clockTick, 25);
     clockTick();
     requestAnimationFrame(clockDraw);
@@ -667,6 +820,7 @@
     if (seq.playing || seq.pending || beat.on || beat.pending) return;
     clearInterval(clock.timer);
     clock.running = false;
+    clock.count = 0;
   }
 
   // Schedules every step that falls in the next 120 ms.
@@ -676,12 +830,18 @@
   }
 
   function clockStep(ctx, t) {
+    if (clock.count) {
+      if (clock.count % 4 === 0) countClick(ctx, t, clock.count / 4);
+      clock.count--;
+      clock.next = t + stepDur();
+      return;
+    }
     // Newcomers come in on bar 1 of whatever is already playing.
     if (beat.pending && (!seq.playing || seq.step % STEPS === 0)) {
       beat.pending = false; beat.on = true; beat.step = 0; beat.bar = 0;
     }
     if (seq.pending && (!beat.on || beat.step === 0)) {
-      seq.pending = false; seq.playing = true; seq.step = 0;
+      seq.pending = false; seq.playing = true; seq.step = 0; seq.startT = t; seq.skip = null;
     }
     if (beat.on) {
       const n = SF.Beat.steps(S.beatStyle);
@@ -694,11 +854,14 @@
     if (seq.playing) {
       if (seq.step >= totalSteps()) seq.step = 0;
       const ts = t + (seq.step % 2 ? S.swing * (60 / S.tempo / 4) * 0.5 : 0);
+      seq.anchor = { step: seq.step, t: t };
       for (let i = 0; i < chopCount(); i++) {
-        if (S.pattern[i] && S.pattern[i][seq.step]) {
-          startVoice(ctx, SF.master, i, Math.max(ts, ctx.currentTime), S.voices);
-          flashPad(i, (ts - ctx.currentTime) * 1000);
-        }
+        const st = S.pattern[i] && S.pattern[i][seq.step];
+        if (!st) continue;
+        // You just played this one a touch early: don't sound it twice.
+        if (seq.skip && seq.skip.chop === i && seq.skip.s === seq.step) { seq.skip = null; continue; }
+        startStep(ctx, SF.master, i, Math.max(ts, ctx.currentTime), S.voices, st);
+        flashPad(i, (ts - ctx.currentTime) * 1000);
       }
       seq.queue.push({ step: seq.step, time: t });
       if (++seq.step >= totalSteps()) seq.step = 0;
@@ -720,7 +883,21 @@
     if (clock.running) requestAnimationFrame(clockDraw);
   }
 
-  function seqStart() {
+  // The four clicks before bar 1 when recording starts from a stop.
+  function countClick(ctx, t, left) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = left * 4 === countSteps() ? 1600 : 1100;
+    g.gain.setValueAtTime(0.35, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    o.connect(g); g.connect(SF.master);
+    o.start(t); o.stop(t + 0.06);
+    setTimeout(function () {
+      if (rec.on && !seq.playing) $('recBtn').textContent = '● ' + left;
+    }, Math.max(0, (t - ctx.currentTime) * 1000));
+  }
+  function countSteps() { return S.beatWithPlay ? SF.Beat.steps(S.beatStyle) : STEPS; }
+
+  function seqStart(countIn) {
     if (!S.buffer || !chopCount()) return;
     SF.getContext();
     stopSample();
@@ -731,6 +908,9 @@
     seq.withBeat = S.beatWithPlay && !beat.on && !beat.pending;
     if (seq.withBeat) beatArm();
     prewarm(true);
+    seq.anchor = null;
+    seq.skip = null;
+    clock.count = countIn && !clock.running ? countSteps() : 0;
     clockStart();
     renderTransport();
   }
@@ -740,9 +920,11 @@
     seq.playing = false;
     seq.pending = false;
     const ctx = SF.getContext();
+    setRecording(false);
     for (const v of S.voices) {
       try {
-        v.gain.gain.setValueAtTime(v.gain.gain.value, ctx.currentTime);
+        v.gain.gain.cancelScheduledValues(0);
+        v.gain.gain.setValueAtTime(v.start > ctx.currentTime ? 0 : v.gain.gain.value, ctx.currentTime);
         v.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.02);
         v.src.stop(ctx.currentTime + 0.03);
       } catch (e) { /* already stopped */ }
@@ -785,6 +967,9 @@
     const p = $('seqPlay');
     p.textContent = seq.playing ? '■ Stop' : seq.pending ? '… bar 1' : '▶ Play';
     p.classList.toggle('on', seq.playing || seq.pending);
+    if (!rec.on || seq.playing) $('recBtn').textContent = '● Rec';
+    $('recBtn').classList.toggle('rec', rec.on);
+    $('recBtn').setAttribute('aria-pressed', String(rec.on));
     const g = $('beatGo');
     g.textContent = beat.on ? '■ Beat' : beat.pending ? '… bar 1' : '▶ Beat';
     g.classList.toggle('on', beat.on || beat.pending);
@@ -812,6 +997,104 @@
     });
   }
 
+  // ---------- playing live and recording ----------
+
+  const rec = { on: false, hits: 0 };
+
+  // From a stop: a one-bar count-in, then the pattern (and the drums) start and
+  // every pad you play lands in the grid. While playing: punches in and out.
+  function recButton() {
+    if (!S.buffer || !chopCount()) return;
+    if (rec.on) {
+      const n = rec.hits;
+      setRecording(false);
+      status('Take kept: ' + n + ' hit' + (n === 1 ? '' : 's') + '. ◀ goes back to how it was before.', 'ok');
+      return;
+    }
+    keepShowing();
+    // The pattern as it is now stays in the flip history; the take is a new one.
+    if (!flipHistory.list.length && S.pattern.some(function (r) { return r.some(Boolean); })) addToHistory('original');
+    addToHistory('take');
+    rec.on = true;
+    rec.hits = 0;
+    if (!seq.playing && !seq.pending) seqStart(true);
+    renderTransport();
+    status('Recording. Play the pads (screen, keys or MIDI) and each hit snaps to the nearest step, on top of what\'s there. ● Rec keeps it going without recording; ■ Stop ends it.');
+  }
+
+  function setRecording(on) {
+    if (rec.on === on) return;
+    rec.on = on;
+    saveFlip();
+    renderTransport();
+  }
+
+  // The audio-clock time of a hit as you heard it. ms: the event's timeStamp.
+  function hitTime(ms) {
+    const ctx = SF.getContext();
+    const o = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+    if (o && o.contextTime > 0 && Math.abs(ctx.currentTime - o.contextTime) < 0.5) {
+      return o.contextTime + (ms - o.performanceTime) / 1000;
+    }
+    return ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0) - (performance.now() - ms) / 1000;
+  }
+
+  // The step nearest to a time: { s, t }, or null when the pattern isn't running.
+  function nearestStep(th) {
+    const a = seq.anchor;
+    if (!a || !(seq.playing || seq.pending)) return null;
+    const d = stepDur();
+    if (th < seq.startT - d / 2) return null; // still counting in
+    const around = Math.round((th - a.t) / d);
+    let best = null;
+    for (let k = around - 1; k <= around + 1; k++) {
+      const s = ((a.step + k) % totalSteps() + totalSteps()) % totalSteps();
+      const t = a.t + k * d + (s % 2 ? S.swing * d * 0.5 : 0);
+      if (t < seq.startT - 0.001) continue;
+      if (!best || Math.abs(t - th) < Math.abs(best.t - th)) best = { s: s, t: t, straight: a.t + k * d };
+    }
+    return best;
+  }
+
+  // One hit on a pad, however it was played. o: { vel, pitch, ms }
+  function hitPad(i, o) {
+    if (!S.buffer || i < 0 || i >= chopCount()) return;
+    o = o || {};
+    const st = SF.Step.make({ vel: o.vel || 1, pitch: o.pitch || 0 });
+    playChop(i, st); // sound first, screen after
+    if (rec.on) {
+      const n = nearestStep(hitTime(o.ms == null ? performance.now() : o.ms));
+      if (n) {
+        S.pattern[i][n.s] = st;
+        rec.hits++;
+        // The clock hasn't reached that step yet: it would play the hit again.
+        if (n.straight >= clock.next - 0.001) seq.skip = { chop: i, s: n.s };
+        paintCell(cellAt(i, n.s), i, n.s);
+      }
+    }
+    if (S.selected !== i) selectChop(i, false);
+  }
+
+  function onMidi(ev, ms) {
+    if (ev.type === 'play') { if (chopCount()) seq.playing || seq.pending ? seqStop() : seqStart(); return; }
+    if (ev.type === 'rec') { recButton(); return; }
+    const vel = S.fullLevel ? 1 : Math.max(0.15, Math.round(ev.vel * 100) / 100);
+    // 16-pad controllers follow the bank on screen; a Launchpad reaches all 64.
+    if (ev.type === 'pad') hitPad(ev.pad < 16 ? S.bank * 16 + ev.pad : ev.pad, { vel: vel, ms: ms });
+    else hitPad(S.selected, { vel: vel, pitch: ev.semis, ms: ms });
+  }
+
+  function connectMidi() {
+    return SF.connectMidi(onMidi, function (names) {
+      const shown = names.filter(function (n, i) { return names.indexOf(n) === i; });
+      $('midiInfo').textContent = shown.length ? shown.join(', ') : 'no controller found: plug it in';
+      $('midiBtn').classList.toggle('on', shown.length > 0);
+    });
+  }
+  SF.onMidi = onMidi;
+  SF.hitPad = hitPad;
+  SF.nearestStep = nearestStep;
+
   // ---------- tempo and warp ----------
 
   // How much faster than its own tempo the sample plays (1 = as recorded).
@@ -824,17 +1107,18 @@
   // Keep pitch: the chop is time-stretched (cached per tempo).
   // Repitch: it plays faster or slower, so the pitch moves too, like a record.
   // Off: as recorded; each chop still starts on its step.
-  function voiceBuffer(i) {
-    const base = chopBuffer(i);
+  function voiceBuffer(i, rev) {
+    const base = chopBuffer(i, rev);
     const pitch = SF.rateFromSemis(S.flips[i].pitch);
     const r = warpRatio();
     if (S.warp === 'off' || Math.abs(r - 1) < 0.002) return { buf: base, rate: pitch };
     if (S.warp === 'repitch') return { buf: base, rate: pitch * r };
     const factor = Math.round(1e4 / r) / 1e4;
-    const w = S.warped[i];
+    const key = i * 2 + (rev ? 1 : 0);
+    const w = S.warped[key];
     if (w && w.src === base && w.factor === factor) return { buf: w.out, rate: pitch };
     const out = SF.stretch(base, factor);
-    S.warped[i] = { src: base, factor: factor, out: out };
+    S.warped[key] = { src: base, factor: factor, out: out };
     return { buf: out, rate: pitch };
   }
 
@@ -845,13 +1129,18 @@
     clearTimeout(prewarmTimer);
     if (!S.buffer || S.warp !== 'stretch' || Math.abs(warpRatio() - 1) < 0.002) return;
     const used = [], rest = [];
-    for (let i = 0; i < chopCount(); i++) (S.pattern[i] && S.pattern[i].some(Boolean) ? used : rest).push(i);
-    if (now) used.forEach(voiceBuffer);
+    for (let i = 0; i < chopCount(); i++) {
+      const row = S.pattern[i] || [];
+      const isUsed = row.some(function (st) { return st && !st.rev; });
+      (isUsed ? used : rest).push([i, false]);
+      if (row.some(function (st) { return st && st.rev; })) used.push([i, true]);
+    }
+    if (now) used.forEach(function (u) { voiceBuffer(u[0], u[1]); });
     const todo = now ? rest : used.concat(rest);
     const next = function () {
-      const i = todo.shift();
-      if (i == null) return;
-      if (i < chopCount()) voiceBuffer(i);
+      const u = todo.shift();
+      if (!u) return;
+      if (u[0] < chopCount()) voiceBuffer(u[0], u[1]);
       prewarmTimer = setTimeout(next, 0);
     };
     prewarmTimer = setTimeout(next, now ? 0 : 150);
@@ -900,6 +1189,16 @@
     }
     el.textContent = txt;
     $('matchBeat').disabled = Math.abs(r - 1) < 0.002;
+  }
+
+  function syncBeatControls() {
+    $('beatStyle').value = S.beatStyle;
+    $('beatLevel').value = S.beatLevel;
+    $('beatFills').checked = S.beatFills;
+    $('beatWithPlay').checked = S.beatWithPlay;
+    $('warp').value = S.warp;
+    $('tempo').value = S.tempo;
+    showBeat(null);
   }
 
   function saveBeat() {
@@ -958,9 +1257,14 @@
   function loadArrayBuffer(ab, name) {
     if (seq.playing || seq.pending) seqStop(true);
     stopSample();
+    if (SF.Store.isFile(ab)) return openProjectFile(ab, name);
     return SF.decode(ab).then(function (buffer) {
       if (!buffer || !buffer.length) throw new Error('empty audio');
+      return flushSave().then(function () { return buffer; });
+    }).then(function (buffer) {
+      startProject();
       S.name = safeName(name);
+      S.fileName = name;
       S.history = [];
       $('fileName').textContent = name;
       $('waveEmpty').hidden = true;
@@ -982,6 +1286,7 @@
     if (seq.playing || seq.pending) seqStop(true);
     stopSample();
     S.buffer = buffer;
+    S.audioId = newId();
     S.warped = [];
     $('loopBars').value = '0';
     S.selected = -1;
@@ -1056,11 +1361,257 @@
     return Math.min(S.buffer.length, Math.round(s / len) * len);
   }
 
+  // ---------- saved projects ----------
+  //
+  // Everything saves by itself to this browser a moment after it changes. A
+  // sample you load starts a new session; naming it keeps it for good, and
+  // only the last few unnamed ones are kept.
+
+  const proj = { id: '', name: '', named: false, savedJson: '', savedAudio: '', busy: null, failed: false };
+
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  function startProject() {
+    proj.id = newId();
+    proj.name = '';
+    proj.named = false;
+    proj.savedJson = '';
+    proj.savedAudio = '';
+    renderProject();
+  }
+
+  // The whole session except the audio itself.
+  function snapshot() {
+    return {
+      fileName: S.fileName, name: S.name,
+      markers: S.markers.slice(), flips: S.flips.map(function (f) { return Object.assign({}, f); }),
+      pattern: SF.Step.pack(S.pattern), bars: S.bars, selected: S.selected, bank: S.bank,
+      bpm: S.bpm, tempo: S.tempo, tempoSet: S.tempoSet, warp: S.warp, swing: S.swing,
+      beatStyle: S.beatStyle, beatLevel: S.beatLevel, beatFills: S.beatFills, beatWithPlay: S.beatWithPlay,
+      chopMode: $('chopMode').value, slices: $('slices').value, sensitivity: $('sensitivity').value,
+      flipStyle: $('flipStyle').value, flipSound: $('flipSound').value,
+      history: flipHistory.list.map(function (f) {
+        return { style: f.style, steps: (f.pattern[0] || []).length, chops: f.pattern.length, pattern: SF.Step.pack(f.pattern) };
+      }),
+      historyAt: flipHistory.at,
+    };
+  }
+
+  function record() {
+    return {
+      id: proj.id, v: 1, title: proj.name || S.fileName || S.name, named: proj.named, savedAt: Date.now(),
+      audioId: S.audioId, seconds: S.buffer.duration, chops: chopCount(), data: snapshot(),
+    };
+  }
+
+  // Saves if anything changed since the last save.
+  function flushSave() {
+    if (proj.busy) return proj.busy.then(flushSave);
+    if (!S.buffer || !proj.id) return Promise.resolve();
+    const r = record();
+    const json = JSON.stringify([r.title, r.named, r.audioId, r.data]);
+    if (json === proj.savedJson) return Promise.resolve();
+    const buffer = proj.savedAudio === r.audioId ? null : S.buffer;
+    proj.busy = SF.Store.save(r, buffer).then(function () {
+      if (proj.id === r.id) { proj.savedJson = json; proj.savedAudio = r.audioId; }
+      proj.failed = false;
+    }, function (err) {
+      console.error(err);
+      if (!proj.failed) {
+        status('This session could not be saved in the browser (' + (err && err.message || err) +
+          '). Use Projects → Save to file to keep it.', 'error');
+      }
+      proj.failed = true;
+    }).then(function () { proj.busy = null; renderProject(); });
+    return proj.busy;
+  }
+
+  function applyProject(p, buffer) {
+    const d = p.data;
+    if (seq.playing || seq.pending) seqStop(true);
+    stopSample();
+    clearTimeout(prewarmTimer);
+    S.buffer = buffer;
+    S.audioId = p.audioId;
+    S.fileName = d.fileName;
+    S.name = d.name;
+    S.history = [];
+    S.cache = [];
+    S.warped = [];
+    S.step = null;
+    ['bars', 'bank', 'bpm', 'tempo', 'tempoSet', 'warp', 'swing', 'beatLevel', 'beatFills', 'beatWithPlay'].forEach(function (k) {
+      S[k] = d[k];
+    });
+    if (SF.Beat.BEATS[d.beatStyle]) S.beatStyle = d.beatStyle;
+    S.markers = d.markers.slice();
+    S.flips = d.flips.map(function (f) { return Object.assign({}, DEFAULT_FLIP, f); });
+    S.pattern = SF.Step.unpack(d.pattern, S.markers.length, totalSteps());
+    S.selected = d.selected;
+    flipHistory.list = d.history.map(function (f) {
+      return { style: f.style, pattern: SF.Step.unpack(f.pattern, f.chops, f.steps) };
+    });
+    flipHistory.at = d.historyAt;
+    $('fileName').textContent = d.fileName;
+    $('waveEmpty').hidden = true;
+    ['chopMode', 'slices', 'sensitivity', 'flipStyle', 'flipSound'].forEach(function (id) { $(id).value = d[id]; });
+    $('chopMode').dispatchEvent(new Event('change'));
+    $('loopBars').value = '0';
+    $('seqLen').value = $('bars').value = String(S.bars);
+    $('bpm').value = S.bpm;
+    $('swing').value = Math.round(S.swing * 100);
+    $('oSwing').textContent = $('swing').value + '%';
+    syncBeatControls();
+    wf.setBuffer(buffer);
+    wf.markers = S.markers;
+    syncChops(true);
+    renderFlipNav();
+    renderTempoInfo();
+    prewarm(false);
+    proj.id = p.id;
+    proj.name = p.named ? p.title : '';
+    proj.named = p.named;
+    proj.savedAudio = p.audioId;
+    proj.savedJson = JSON.stringify([p.title, p.named, p.audioId, snapshot()]);
+    renderProject();
+  }
+
+  function openProject(id) {
+    return flushSave().then(function () { return SF.Store.load(id); }).then(function (x) {
+      applyProject(x.project, x.buffer);
+      status('Opened ' + x.project.title + '.', 'ok');
+    }).catch(function (err) {
+      console.error(err);
+      status('Could not open that project: ' + (err && err.message || err) + '.', 'error');
+    });
+  }
+
+  // A project file always opens as its own project, never over another one.
+  function openProjectFile(ab, name) {
+    return flushSave().then(function () {
+      const x = SF.Store.fromFile(ab);
+      x.project.id = newId();
+      x.project.audioId = newId();
+      applyProject(x.project, x.buffer);
+      proj.savedAudio = proj.savedJson = '';
+      status('Opened ' + name + '.', 'ok');
+      return flushSave();
+    }).catch(function (err) {
+      console.error(err);
+      status('Could not open "' + name + '": ' + (err && err.message || err) + '.', 'error');
+    });
+  }
+
+  function renderProject() {
+    $('projBtn').textContent = proj.named ? 'Projects: ' + proj.name : 'Projects';
+    $('projSave').disabled = $('projFile').disabled = !S.buffer;
+    $('projCopy').hidden = !proj.named;
+    $('projSave').textContent = proj.named ? 'Rename' : 'Save';
+  }
+
+  function renderProjectList() {
+    const el = $('projList');
+    return SF.Store.list().then(function (list) {
+      el.innerHTML = '';
+      if (!list.length) el.innerHTML = '<p class="dim">Nothing saved yet. Load a sample and it saves by itself.</p>';
+      list.forEach(function (p) {
+        const row = document.createElement('div');
+        row.className = 'proj-row' + (p.id === proj.id ? ' open' : '');
+        const info = document.createElement('div');
+        info.className = 'proj-info';
+        const b = document.createElement('b');
+        b.textContent = p.title;
+        const d = document.createElement('span');
+        d.textContent = (p.named ? '' : 'Not named · ') + p.chops + ' chops · ' + p.data.tempo + ' BPM · ' +
+          new Date(p.savedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        info.append(b, d);
+        const open = document.createElement('button');
+        open.className = 'btn';
+        open.textContent = p.id === proj.id ? 'Open now' : 'Open';
+        open.disabled = p.id === proj.id;
+        open.addEventListener('click', function () { $('projDialog').close(); openProject(p.id); });
+        const del = document.createElement('button');
+        del.className = 'btn ghost';
+        del.textContent = 'Delete';
+        del.disabled = p.id === proj.id;
+        del.title = del.disabled ? 'Open another project first' : 'Delete this project';
+        del.addEventListener('click', function () {
+          if (del.textContent === 'Delete') {
+            del.textContent = 'Delete for good?';
+            setTimeout(function () { del.textContent = 'Delete'; }, 4000);
+            return;
+          }
+          SF.Store.remove(p.id).then(renderProjectList);
+        });
+        row.append(info, open, del);
+        el.appendChild(row);
+      });
+    }).catch(function (err) {
+      el.textContent = 'This browser is not letting the page save (' + (err && err.message || err) + '). Save to file still works.';
+    });
+  }
+
+  function saveNamed(copy) {
+    const name = $('projName').value.trim();
+    if (!name) { $('projName').focus(); return; }
+    flushSave().then(function () {
+      if (copy) { proj.id = newId(); proj.savedJson = ''; }
+      proj.name = name;
+      proj.named = true;
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      return flushSave();
+    }).then(function () {
+      renderProjectList();
+      if (!proj.failed) status('Saved as ' + name + '. Changes from here on save by themselves.', 'ok');
+    });
+  }
+
+  SF.projects = { flush: flushSave, open: openProject, record: record };
+
   // ---------- export ----------
 
-  async function renderChopForExport(i) {
-    const buf = chopBuffer(i);
-    return SF.renderAtRate(buf, SF.rateFromSemis(S.flips[i].pitch));
+  // st: a step with its own sound, or nothing for the pad as it is.
+  async function renderChopForExport(i, st) {
+    st = st || SF.Step.make();
+    const b = await SF.renderAtRate(chopBuffer(i, st.rev), SF.rateFromSemis(S.flips[i].pitch + st.pitch));
+    const len = Math.round(st.len * stepDur() * b.sampleRate);
+    return len && len < b.length ? SF.cutBuffer(b, len, playsTail(i, st), EDGE) : b;
+  }
+
+  // The MPC plays a pad one way, so each step sound that differs from its pad
+  // (pitch, reverse, length) gets a pad of its own, from the next free bank up.
+  // Volume and rolls are written into the notes instead.
+  function stepPads() {
+    const map = new Map();
+    const list = [];
+    let pad = Math.ceil(chopCount() / 16) * 16;
+    let missed = 0;
+    S.pattern.forEach(function (row, i) {
+      row.forEach(function (st) {
+        if (!st) return;
+        SF.Step.hits(st).forEach(function (h) {
+          const key = soundKey(i, st, h.len);
+          if (!key || map.has(key)) return;
+          if (pad > 127) { missed++; map.set(key, i); return; }
+          map.set(key, pad);
+          list.push({ pad: pad++, chop: i, step: SF.Step.make({ pitch: st.pitch, rev: st.rev, len: h.len }) });
+        });
+      });
+    });
+    return { map: map, list: list, missed: missed };
+  }
+
+  // '' when the hit sounds just like its pad (a cut longer than the chop doesn't count).
+  function soundKey(i, st, len) {
+    const r = chopRange(i);
+    const full = (r[1] - r[0]) / S.buffer.sampleRate / SF.rateFromSemis(S.flips[i].pitch + st.pitch) / stepDur();
+    if (len >= full) len = 0;
+    return st.pitch || st.rev || len ? [i, st.pitch, st.rev ? 1 : 0, len.toFixed(4)].join('|') : '';
+  }
+
+  function variantName(v) {
+    const st = v.step;
+    return S.name + '_' + String(v.chop + 1).padStart(2, '0') + (st.rev ? '_rev' : '') +
+      (st.pitch ? (st.pitch > 0 ? '_up' : '_dn') + Math.abs(st.pitch) : '') + '_p' + String(v.pad + 1).padStart(3, '0');
   }
 
   function bitDepth() { return parseInt($('bitDepth').value, 10); }
@@ -1078,35 +1629,52 @@
       files.push({ name: name + '/' + sample + '.wav', data: SF.encodeWav(b, bitDepth()) });
       pads.push({ sampleName: sample, frames: b.length, choke: S.flips[i].choke, color: chopColorInt(i) });
     }
+    const own = $('withPattern').checked ? stepPads() : { map: new Map(), list: [], missed: 0 };
+    for (const v of own.list) {
+      const b = await renderChopForExport(v.chop, v.step);
+      const sample = variantName(v);
+      files.push({ name: name + '/' + sample + '.wav', data: SF.encodeWav(b, bitDepth()) });
+      pads[v.pad] = { sampleName: sample, frames: b.length, choke: S.flips[v.chop].choke, color: chopColorInt(v.chop) };
+    }
     const extras = [];
     if ($('withXpm').checked) {
       files.push({ name: name + '/' + name + '.xpm', data: new TextEncoder().encode(SF.buildXpm(name, pads)) });
       extras.push(name + '.xpm');
     }
-    const notes = patternNotes(parseInt($('bars').value, 10));
+    const notes = patternNotes(parseInt($('bars').value, 10), own.map);
     if ($('withPattern').checked && notes.length) {
       const pname = name + ' ' + String(S.tempo).replace('.', '_') + 'bpm.mpcpattern';
       files.push({ name: name + '/' + pname, data: new TextEncoder().encode(SF.buildMpcPattern(notes)) });
       extras.push(pname);
     }
     SF.download(SF.makeZip(files), name + '_chops.zip');
-    status('Exported ' + n + ' chops' + (extras.length ? ' + ' + extras.join(' + ') : '') + '.', 'ok');
+    status('Exported ' + n + ' chops' + (own.list.length ? ' + ' + own.list.length + ' step sounds (from pad ' + padName(own.list[0].pad) + ')' : '') +
+      (extras.length ? ' + ' + extras.join(' + ') : '') + '.' +
+      (own.missed ? ' ' + own.missed + ' step sounds did not fit in 128 pads and use their plain chop.' : ''), own.missed ? 'error' : 'ok');
   }
 
   // The sequence as MPC notes: 960 ticks per quarter, 240 per 16th step.
-  function patternNotes(bars) {
+  // pads: which pad plays each step sound (from stepPads).
+  function patternNotes(bars, pads) {
+    pads = pads || stepPads().map;
     // The pattern loops if more bars are asked for than it has.
     const notes = [];
     for (let k = 0; k < bars * STEPS; k++) {
       const s = k % totalSteps();
       const tick = k * 240 + (k % 2 ? S.swing * 120 : 0);
       for (let i = 0; i < Math.min(chopCount(), 128); i++) {
-        if (S.pattern[i] && S.pattern[i][s]) notes.push({ tick: tick, pad: i, velocity: 1, len: 240 });
+        const st = S.pattern[i] && S.pattern[i][s];
+        if (!st) continue;
+        SF.Step.hits(st).forEach(function (h) {
+          const pad = pads.get(soundKey(i, st, h.len));
+          notes.push({ tick: Math.round(tick + h.at * 240), pad: pad == null ? i : pad, velocity: st.vel, len: Math.round((h.len || 1) * 240) });
+        });
       }
     }
     return notes;
   }
   SF.patternNotes = patternNotes;
+  SF.stepPads = stepPads;
 
   async function exportOneChop() {
     const i = S.selected;
@@ -1124,7 +1692,7 @@
       const s = k % totalSteps();
       const t = stepTime(k, 0);
       for (let i = 0; i < chopCount(); i++) {
-        if (S.pattern[i] && S.pattern[i][s]) startVoice(oc, oc.destination, i, t, voices);
+        if (S.pattern[i] && S.pattern[i][s]) startStep(oc, oc.destination, i, t, voices, S.pattern[i][s]);
       }
     }
     return oc.startRendering();
@@ -1307,14 +1875,85 @@
     S.swing = e.target.value / 100;
     $('oSwing').textContent = e.target.value + '%';
   });
-  $('patOriginal').addEventListener('click', patternOriginal);
+  $('patOriginal').addEventListener('click', function () {
+    if (flipHistory.list.length) keepShowing();
+    patternOriginal();
+    if (flipHistory.list.length) addToHistory('original');
+  });
+
+  // Step editor.
+  function bindStep(id, key, parse) {
+    $(id).addEventListener('input', function (e) {
+      const st = openStep();
+      if (!st) return;
+      st[key] = parse(e.target);
+      renderStep();
+    });
+    $(id).addEventListener('change', function (e) {
+      const st = openStep();
+      if (st && !seq.playing) playChop(S.step.chop, st);
+      if (e.target.tagName === 'SELECT') e.target.blur();
+    });
+  }
+  bindStep('stRev', 'rev', function (el) { return el.checked; });
+  bindStep('stPitch', 'pitch', function (el) { return parseInt(el.value, 10); });
+  bindStep('stVel', 'vel', function (el) { return parseInt(el.value, 10) / 100; });
+  bindStep('stRoll', 'roll', function (el) { return parseInt(el.value, 10); });
+  bindStep('stLen', 'len', function (el) { return parseFloat(el.value); });
+  $('stReset').addEventListener('click', function () {
+    if (!openStep()) return;
+    S.pattern[S.step.chop][S.step.s] = SF.Step.make();
+    renderStep();
+  });
+  $('editSteps').addEventListener('click', function () {
+    editSteps = !editSteps;
+    $('editSteps').setAttribute('aria-pressed', String(editSteps));
+    $('seq').classList.toggle('editing', editSteps);
+    if (editSteps) status('Click a step to change how it sounds: reverse, pitch, volume, roll or length. Shift-click or right-click does the same any time.');
+  });
+
+  // Playing live.
+  $('recBtn').addEventListener('click', recButton);
+  $('fullLevel').addEventListener('change', function (e) { S.fullLevel = e.target.checked; });
+  $('midiBtn').addEventListener('click', function () {
+    connectMidi().then(function () {
+      status('MIDI is on. Pads (notes 36 up) play the pads; keys play the selected pad at other pitches, with middle C as recorded.', 'ok');
+    }).catch(function (err) { status(err.message, 'error'); });
+  });
+  SF.midiAllowed().then(function (yes) { if (yes) connectMidi().catch(function () { /* the button still works */ }); });
+
+  // Projects.
+  $('projBtn').addEventListener('click', function () {
+    flushSave().then(function () {
+      $('projName').value = proj.name || (S.buffer ? S.name.replace(/_/g, ' ') : '');
+      renderProject();
+      renderProjectList();
+      $('projDialog').showModal();
+    });
+  });
+  $('projClose').addEventListener('click', function () { $('projDialog').close(); });
+  $('projDialog').addEventListener('click', function (e) { if (e.target === $('projDialog')) $('projDialog').close(); });
+  $('projSave').addEventListener('click', function () { saveNamed(false); });
+  $('projCopy').addEventListener('click', function () { saveNamed(true); });
+  $('projName').addEventListener('keydown', function (e) { if (e.key === 'Enter' && S.buffer) { e.preventDefault(); saveNamed(false); } });
+  $('projFile').addEventListener('click', function () {
+    const r = record();
+    if (!proj.named && $('projName').value.trim()) r.title = $('projName').value.trim();
+    SF.download(SF.Store.toFile(r, S.buffer), safeName(r.title) + '.sfproj');
+  });
+  setInterval(flushSave, 2000);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
+  window.addEventListener('pagehide', flushSave);
   $('seqLen').addEventListener('change', function (e) { setBars(parseInt(e.target.value, 10)); });
   $('patFlip').addEventListener('click', patternFlip);
   $('flipPrev').addEventListener('click', function () { showFlip(flipHistory.at - 1); });
   $('flipNext').addEventListener('click', function () { showFlip(flipHistory.at + 1); });
   $('patClear').addEventListener('click', function () {
-    S.pattern = S.pattern.map(function () { return new Array(totalSteps()).fill(false); });
+    keepShowing();
+    S.step = null;
+    S.pattern = S.pattern.map(function () { return new Array(totalSteps()).fill(null); });
     renderSeq();
+    if (flipHistory.list.length) addToHistory('clear');
   });
 
   function exportFailed(err) {
@@ -1326,6 +1965,7 @@
 
   // Keyboard.
   document.addEventListener('keydown', function (e) {
+    if ($('projDialog').open) return;
     const tag = (e.target.tagName || '').toLowerCase();
     if ((tag === 'input' && e.target.type !== 'range' && e.target.type !== 'checkbox') || tag === 'select' || tag === 'textarea') return;
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && S.history.length) {
@@ -1339,7 +1979,7 @@
     if (p >= 0) {
       if (!e.repeat) {
         const i = S.bank * 16 + p;
-        if (i < chopCount()) selectChop(i, true);
+        hitPad(i, { ms: e.timeStamp });
       }
       e.preventDefault();
       return;
@@ -1349,7 +1989,9 @@
       return;
     }
     if (!S.buffer) return;
-    if (k === ' ') {
+    if (k === 't') {
+      if (!e.repeat) recButton();
+    } else if (k === ' ') {
       e.preventDefault();
       if (chopCount()) seq.playing || seq.pending ? seqStop() : seqStart();
     } else if (k === 'p') {
@@ -1379,13 +2021,18 @@
 
   SF.state = S;
   loadBeatPrefs();
-  $('beatStyle').value = S.beatStyle;
-  $('beatLevel').value = S.beatLevel;
-  $('beatFills').checked = S.beatFills;
-  $('beatWithPlay').checked = S.beatWithPlay;
-  $('warp').value = S.warp;
-  $('tempo').value = S.tempo;
+  syncBeatControls();
   showBeat(null);
   renderTempoInfo();
   renderAll();
+  renderProject();
+  // Pick up where you left off.
+  SF.ready = SF.Store.list().then(function (list) {
+    if (!list.length || S.buffer) return;
+    return SF.Store.load(list[0].id).then(function (x) {
+      if (S.buffer) return; // a sample was loaded meanwhile
+      applyProject(x.project, x.buffer);
+      status('Picked up where you left off: ' + x.project.title + '. Projects has the others, or load a new sample.', 'ok');
+    });
+  }).catch(function (err) { console.warn('Could not reopen the last session', err); });
 })(window.SF = window.SF || {});

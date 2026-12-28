@@ -49,6 +49,7 @@ again. After that a double-click works.
      <kbd>Delete</kbd>, to remove it.
    - Scroll or pinch to zoom, drag to pan, click the overview strip to jump.
 5. **Pads**: 16 pads laid out like the MPC (A01 bottom-left). Click or tap, or
+   play a MIDI controller (see **Play it in live**), or
    use the keys: <kbd>1 2 3 4</kbd> / <kbd>Q W E R</kbd> / <kbd>A S D F</kbd> /
    <kbd>Z X C V</kbd> (top row to bottom row). Up to 64 chops across banks A–D.
 6. **Flip** the selected chop: reverse, pitch (±24 semitones, changes speed
@@ -69,8 +70,30 @@ again. After that a double-click works.
    - **Reverse order**: the original rhythm, chops back to front.
    - **Call & response**: bars 1 and 3 play the original, bars 2 and 4 a flip.
 
+   **Sound** decides how much a flip also changes single steps. **As is** only
+   moves chops around. **Some changes** and **Lots of changes** add a reversed
+   chop that swells into bar 1, a pitched hit for a turnaround near the end,
+   rolls, hits cut short to leave space, and quieter hits off the beat.
+
    Each Flip it is kept: **◀ ▶** step through the last 20, and edits you make
    to a flip stay with it. Chopping again starts a fresh list.
+   **Edit steps**: turn it on and click a step (or <kbd>Shift</kbd>-click or
+   right-click one any time) to set its own **Reverse**, **Pitch**,
+   **Volume**, **Roll** and **Length**. They add to what the pad already does
+   and change only that step. A roll spreads its hits over the step's Length.
+   Reversed with a short Length plays the front of the chop backwards, so it
+   swells into the next hit. In the grid ◀ means reversed, ▲ ▼ pitch, a
+   number is a roll, a part-filled cell is cut short, and darker is quieter.
+
+   **Play it in live**: press **● Rec** (or <kbd>T</kbd>). From a stop you get
+   a one-bar count-in, then the pattern and drums start and every pad you play
+   lands on the nearest step, on top of what's there. While it's playing, Rec
+   punches in and out. A take is a new entry in the ◀ ▶ list, so ◀ goes back
+   to how it was. **MIDI** (above the pads, needs Chrome) connects a
+   controller: pads (channel 10, note 36 up, or a Launchpad) play the pads,
+   and keys play the selected pad at other pitches with middle C as recorded.
+   How hard you hit sets the step's volume unless **Full level** is on. On an
+   MPK mini Plus the Play and Record buttons work too.
 8. **Beat**: a drum beat to play your chops against (the same drums as
    Chord Stage).
    - **▶ Beat** (or <kbd>B</kbd>) starts and stops it. **Beat style**: neo
@@ -118,12 +141,28 @@ again. After that a double-click works.
      with the number of bars set by **Bars**. On the MPC, load the program onto a
      track, then import the pattern into that track. Chop 1 plays note 36
      (pad A01), chop 2 note 37, and so on, with swing baked in.
+   - Steps with their own pitch, reverse or length are rendered as extra WAVs
+     on pads from the next free bank up (B01 for 16 chops or fewer), and the
+     pattern plays those pads. Volume becomes velocity and rolls become
+     separate notes. Lengths are cut for the Tempo at export. The program has
+     128 pads; if a pattern needs more, the rest play their plain chop and the
+     status line says so.
    - **Pattern .wav**: the sequence rendered at the Tempo (warped the way
      Warp is set) for 1, 2 or 4 bars, cut to exact loop length. The drums
      aren't in it.
    - **Export chop .wav**: just the selected chop. Chops (here and in the
      zip) export as recorded, not warped, so the MPC can warp them itself.
    - 16-bit or 24-bit.
+
+10. **Projects**: your sample, chops, flips, takes, pattern and settings save
+    by themselves in the browser, and the last session reopens when you load
+    the page. **Projects** (top right) names a session to keep it, saves a
+    copy, reopens or deletes. Projects you name stay; of the rest, the last 5
+    are kept. **Save to file** makes a `.sfproj` backup you can open with
+    **Load sample**, also on another computer. Saves belong to one browser and
+    one address, so the offline copy and the GitHub Pages copy each have their
+    own list, and clearing the browser's site data deletes them. Trim Undo
+    isn't saved.
 
 ## Put it on GitHub Pages
 
@@ -169,6 +208,9 @@ css/style.css         look and feel
 js/audio.js           decoding, flips, time-stretch, WAV encoding, downloads
 js/analysis.js        transient and BPM detection
 js/beat.js            drum beat styles and synth drums (from Chord Stage)
+js/steps.js           what a step can change, and Flip it's sound changes
+js/midi.js            MIDI controller input
+js/store.js           saved projects and .sfproj files
 js/waveform.js        waveform, zoom, markers
 js/xpm.js             MPC drum program writer
 js/zip.js             tiny ZIP writer (no libraries)

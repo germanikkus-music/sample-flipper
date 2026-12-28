@@ -175,6 +175,23 @@
     return out;
   };
 
+  // The first len frames of a buffer (or the last, with tail), with short fades
+  // on the cut edges.
+  SF.cutBuffer = function (buffer, len, tail, fadeSec) {
+    const out = SF.getContext().createBuffer(buffer.numberOfChannels, len, buffer.sampleRate);
+    const from = tail ? buffer.length - len : 0;
+    const n = Math.min(len >> 1, Math.round(fadeSec * buffer.sampleRate));
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const d = out.getChannelData(c);
+      d.set(buffer.getChannelData(c).subarray(from, from + len));
+      for (let i = 0; i < n; i++) {
+        d[len - 1 - i] *= i / n;
+        if (tail) d[i] *= i / n;
+      }
+    }
+    return out;
+  };
+
   SF.peak = function (buffer) {
     let p = 0;
     for (let ch = 0; ch < buffer.numberOfChannels; ch++) {

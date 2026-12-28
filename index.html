@@ -15,8 +15,9 @@
       <a class="guide-link" href="docs/guide.html" target="_blank" rel="noopener">Guide</a>
     </div>
     <div class="file-actions">
-      <label class="btn primary" for="file">Load sample</label>
-      <input id="file" type="file" accept="audio/*,video/mp4,.wav,.mp3,.m4a,.mp4,.aif,.aiff,.flac,.ogg" hidden>
+      <button id="projBtn" class="btn proj-btn" title="Reopen, name or delete saved projects">Projects</button>
+      <label class="btn primary" for="file" title="An audio file, or a saved .sfproj project">Load sample</label>
+      <input id="file" type="file" accept="audio/*,video/mp4,.wav,.mp3,.m4a,.mp4,.aif,.aiff,.flac,.ogg,.sfproj" hidden>
       <span id="fileName" class="file-name">Drop a WAV, MP3, M4A or MP4 anywhere</span>
     </div>
   </header>
@@ -75,8 +76,13 @@
         <h2>Pads</h2>
         <div class="banks" id="banks"></div>
       </div>
+      <div class="midi-row">
+        <button id="midiBtn" class="btn" title="Play the pads from a MIDI controller (Chrome)">MIDI</button>
+        <span id="midiInfo" class="dim">off</span>
+        <label class="check small" title="Every MIDI hit at full volume, however hard you play"><input type="checkbox" id="fullLevel"> Full level</label>
+      </div>
       <div class="pads" id="pads"></div>
-      <p class="hint">Keys: <kbd>1-4</kbd> <kbd>Q-R</kbd> <kbd>A-F</kbd> <kbd>Z-V</kbd> play pads (laid out like the MPC). <kbd>Space</kbd> play/stop pattern, <kbd>B</kbd> beat.</p>
+      <p class="hint">Keys: <kbd>1-4</kbd> <kbd>Q-R</kbd> <kbd>A-F</kbd> <kbd>Z-V</kbd> play pads (laid out like the MPC). <kbd>Space</kbd> play/stop pattern, <kbd>B</kbd> beat, <kbd>T</kbd> record.</p>
     </section>
 
     <section class="panel edit-panel">
@@ -136,6 +142,7 @@
     <div class="toolbar">
       <div class="group">
         <button id="seqPlay" class="btn primary" disabled>▶ Play</button>
+        <button id="recBtn" class="btn rec-btn" disabled aria-pressed="false" title="Record the pads you play into the pattern (T). From a stop you get a one-bar count-in.">● Rec</button>
         <label class="num" title="The sample's own tempo: where its beats and bars fall">Sample BPM <input id="bpm" type="number" min="40" max="240" step="0.1" value="90"></label>
         <button id="bpmDetect" class="btn" disabled title="Detect tempo from the loaded loop">Detect</button>
         <button id="bpmHalf" class="btn icon" title="Half tempo">½</button>
@@ -167,12 +174,29 @@
           <option value="reverse">Reverse order</option>
           <option value="callresp">Call &amp; response</option>
         </select>
+        <label class="num" title="How much Flip it changes the sound of single steps: reversed lead-ins, pitch, rolls, cuts and volume">Sound
+          <select id="flipSound">
+            <option value="off">As is</option><option value="some" selected>Some changes</option><option value="lots">Lots of changes</option>
+          </select>
+        </label>
         <button id="patFlip" class="btn accent" disabled title="Make a new flip in the chosen style">Flip it</button>
         <button id="flipPrev" class="btn icon" disabled aria-label="Previous flip" title="Previous flip">◀</button>
         <span id="flipCount" class="flip-count"></span>
         <button id="flipNext" class="btn icon" disabled aria-label="Next flip" title="Next flip">▶</button>
         <button id="patClear" class="btn ghost" disabled>Clear</button>
       </div>
+    </div>
+    <div class="step-edit off" id="stepEdit">
+      <button id="editSteps" class="btn toggle" aria-pressed="false" title="Click steps to change how they sound (or Shift-click / right-click any time)">Edit steps</button>
+      <span class="step-name" id="stepName">no step</span>
+      <label class="check"><input type="checkbox" id="stRev"> Reverse</label>
+      <label class="slider">Pitch <input id="stPitch" type="range" min="-24" max="24" step="1" value="0"><output id="oStPitch">0 st</output></label>
+      <label class="slider">Volume <input id="stVel" type="range" min="10" max="100" step="5" value="100"><output id="oStVel">100%</output></label>
+      <label class="num" title="Hits in the step. They spread over its Length.">Roll
+        <select id="stRoll"><option value="1">off</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option><option value="6">×6</option><option value="8">×8</option></select></label>
+      <label class="num" title="How long the chop plays. Reversed and cut short, it swells into the next hit.">Length
+        <select id="stLen"><option value="0">whole chop</option><option value="0.5">½ step</option><option value="1">1 step</option><option value="2">2 steps</option><option value="3">3 steps</option><option value="4">1 beat</option><option value="6">6 steps</option><option value="8">2 beats</option></select></label>
+      <button id="stReset" class="btn ghost">Reset</button>
     </div>
     <div class="seq-scroll">
       <div class="seq" id="seq"></div>
@@ -197,10 +221,22 @@
         <button id="exportPattern" class="btn primary" disabled>Pattern .wav</button>
       </div>
     </div>
-    <p class="hint">Chops export with their flips baked in. Unzip, copy the folder to your MPC, and load the <code>.xpm</code>: chop 1 is pad A01. The <code>.mpcpattern</code> (length set by Bars) can be imported into a track that uses that program. The pattern .wav renders the sequence at the Tempo (warped, without the drums) for the chosen number of bars (it loops if that's longer than the pattern), ready to loop.</p>
+    <p class="hint">Chops export with their flips baked in. Unzip, copy the folder to your MPC, and load the <code>.xpm</code>: chop 1 is pad A01, and steps with their own pitch, reverse or length get pads in the next free bank. The <code>.mpcpattern</code> (length set by Bars) can be imported into a track that uses that program. The pattern .wav renders the sequence at the Tempo (warped, without the drums) for the chosen number of bars (it loops if that's longer than the pattern), ready to loop.</p>
   </section>
 
   <div id="dropOverlay" class="drop-overlay">Drop to load</div>
+
+  <dialog id="projDialog" class="proj-dialog">
+    <div class="panel-head"><h2>Projects</h2><button id="projClose" class="btn ghost">Close</button></div>
+    <div class="group">
+      <input id="projName" type="text" maxlength="60" placeholder="Name this project" aria-label="Project name">
+      <button id="projSave" class="btn primary">Save</button>
+      <button id="projCopy" class="btn">Save a copy</button>
+      <button id="projFile" class="btn" title="A file you can back up or move to another computer. Open it with Load sample.">Save to file</button>
+    </div>
+    <p class="hint">Your sample, chops, flips and pattern save by themselves in this browser. Projects you name stay until you delete them; of the rest, the last 5 are kept.</p>
+    <div id="projList" class="proj-list"></div>
+  </dialog>
 
   <script src="js/zip.js"></script>
   <script src="js/audio.js"></script>
@@ -208,6 +244,9 @@
   <script src="js/analysis.js"></script>
   <script src="js/waveform.js"></script>
   <script src="js/xpm.js"></script>
+  <script src="js/steps.js"></script>
+  <script src="js/midi.js"></script>
+  <script src="js/store.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

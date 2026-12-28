@@ -57,7 +57,7 @@
   .box ol li { margin-bottom: 3px; }
 
   /* Keyboard */
-  .keys { display: grid; grid-template-columns: 250px 1fr; gap: 20px; }
+  .keys { display: grid; grid-template-columns: 250px 1fr; gap: 20px; align-items: start; }
   .padgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
   .pad { aspect-ratio: 1; border-radius: 6px; border: 1px solid #2a3040; background: linear-gradient(160deg, #222734, #1b1f29);
     padding: 5px; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
@@ -77,6 +77,8 @@
   .hl { position: absolute; border: 2px solid var(--c); border-radius: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,0.6); }
   .badge { position: absolute; width: 19px; height: 19px; border-radius: 50%; background: var(--c); color: #0a0c11; font-weight: 800; font-size: 10.5px;
     display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #0a0c11; z-index: 2; }
+
+  .crop .badge { width: 14px; height: 14px; font-size: 8.5px; box-shadow: 0 0 0 1.5px #0a0c11; }
 
   .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px; margin-top: 10px; }
   .item { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: start; }
@@ -108,19 +110,19 @@
       <p>Drop a WAV, AIFF, MP3, M4A or MP4 on the page, or press <b>Load sample</b>.</p>
       <div class="where">Top right</div></div>
     <div class="step" style="--c: var(--tempo)"><h3><span class="n">2</span>Tempo</h3>
-      <p>BPM comes from the file name (Splice: <i>OS_ES_<b>90</b>_…</i>) or is detected. Fix it with ½, ×2 or Tap.</p>
-      <div class="where">Sequencer bar</div></div>
+      <p>BPM comes from the file name (Splice: <i>OS_ES_<b>90</b>_…</i>) or is detected. Fix it with ½, ×2 or Tap. Then pick a <b>Beat</b> to play against.</p>
+      <div class="where">Beat and sequencer</div></div>
     <div class="step" style="--c: var(--chop)"><h3><span class="n">3</span>Chop</h3>
       <p>Too long? <b>Select</b> a range, then <b>Keep</b> or <b>Cut</b>. Auto-chop on hits, equal slices, or tap along. Drag markers to fine-tune.</p>
       <div class="where">Waveform</div></div>
     <div class="step rowend" style="--c: var(--pads)"><h3><span class="n">4</span>Play pads</h3>
-      <p>Every chop lands on a pad, A01 bottom-left like the MPC. Click, tap or use the keyboard.</p>
+      <p>Every chop lands on a pad, A01 bottom-left like the MPC. Click, use the keyboard, or plug in a <b>MIDI</b> controller.</p>
       <div class="where">Pads</div></div>
     <div class="step" style="--c: var(--flip)"><h3><span class="n">5</span>Flip</h3>
       <p>Per chop: reverse, pitch, gain, fade in/out, choke. Changes are heard right away.</p>
       <div class="where">Flip panel</div></div>
     <div class="step" style="--c: var(--seq)"><h3><span class="n">6</span>Sequence</h3>
-      <p>Click steps, or let <b>Flip it</b> rearrange the chops in one of 7 styles. 1 to 4 bars. Space plays.</p>
+      <p>Let <b>Flip it</b> rearrange the chops, <b>Rec</b> what you play, or click steps. Each step can have its own sound.</p>
       <div class="where">Step grid</div></div>
     <div class="step" style="--c: var(--export)"><h3><span class="n">7</span>Export</h3>
       <p>Chops as WAVs + MPC drum program + MPC pattern, or the beat as one WAV.</p>
@@ -137,7 +139,7 @@
       <div class="file" style="--c: var(--pads)">MySample/MySample_01.wav … _16.wav</div>
       <div class="file" style="--c: var(--chop)">MySample/MySample.xpm <span style="color:var(--dim)">drum program</span></div>
       <div class="file" style="--c: var(--seq)">MySample/MySample 90bpm.mpcpattern</div>
-      <p>Flips are baked into the WAVs. 16- or 24-bit, same sample rate as your file.</p>
+      <p>Flips are baked into the WAVs. Steps with their own pitch, reverse or length get extra pads in the next free bank, and the pattern plays them.</p>
     </div>
     <div class="arrow">➜</div>
     <div class="box">
@@ -170,6 +172,8 @@
     <table class="k">
       <tr><td><kbd class="k">1-4</kbd> <kbd class="k">Q-R</kbd> <kbd class="k">A-F</kbd> <kbd class="k">Z-V</kbd></td><td>Play the 16 pads. The keys sit in the same shape as the MPC's pads, A01 bottom-left.</td></tr>
       <tr><td><kbd class="k">Space</kbd></td><td>Play / stop the pattern.</td></tr>
+      <tr><td><kbd class="k">B</kbd> <kbd class="k">T</kbd></td><td>B: drums on / off. T: record the pads you play.</td></tr>
+      <tr><td><kbd class="k">Shift</kbd> + click</td><td>Open a step in the step editor (right-click works too).</td></tr>
       <tr><td><kbd class="k">P</kbd></td><td>Play / stop the whole sample.</td></tr>
       <tr><td><kbd class="k">M</kbd></td><td>While the sample plays: drop a chop marker right now (tap-to-chop).</td></tr>
       <tr><td><kbd class="k">Delete</kbd></td><td>Delete the selected marker. Right-click a marker also deletes it.</td></tr>
@@ -177,7 +181,7 @@
       <tr><td>Phone</td><td>Tap pads, pinch to zoom, drag markers. Same features, stacked layout.</td></tr>
     </table>
   </div>
-  <div class="foot"><span>Sample Flipper · ~/MPC/sample-flipper · open index.html</span><span>1 / 3</span></div>
+  <div class="foot"><span>Sample Flipper · ~/Germanikkus/sample-flipper · open index.html</span><span>1 / 3</span></div>
 </section>
 
 <!-- PAGE 2: top of the screen -->
@@ -196,7 +200,7 @@
 <section class="page">
   <div class="pagehead"><span class="logo">SAMPLE<b>FLIPPER</b></span><h2 style="margin:0">The screen · bottom half</h2></div>
   <div class="zones">
-    <span style="--c:var(--seq)">Sequence</span><span style="--c:var(--tempo)">Tempo</span><span style="--c:var(--export)">Export</span>
+    <span style="--c:var(--tempo)">Beat and tempo</span><span style="--c:var(--seq)">Sequence</span><span style="--c:var(--flip)">Step sound</span><span style="--c:var(--export)">Export</span>
   </div>
   <div class="shot"><div class="crop" id="crop2"></div></div>
   <div class="legend" id="legend2"></div>
@@ -207,31 +211,37 @@
   // Positions in the app's CSS pixels (screenshot is 1180 px wide).
   const SHOT_W = 1180;
   const C = (v) => 'var(--' + v + ')';
-  const topHalf = { y0: 0, y1: 1065, el: 'crop1', legend: 'legend1', items: [
-    { n: 1, c: 'load', x: 838, y: 10, w: 108, h: 38, t: 'Load sample', d: 'Pick a file, or drop one anywhere on the page. The file name shows next to it.' },
-    { n: 2, c: 'load', x: 16, y: 56, w: 1148, h: 37, t: 'Status', d: 'What just happened: chops found, BPM and where it came from, export results, errors.' },
-    { n: 3, c: 'chop', x: 27, y: 111, w: 177, h: 38, t: '▶ Sample · Tap chop', d: 'Play the sample (or just the selection). Tap chop drops a marker on each tap while it plays (or M).' },
-    { n: 4, c: 'chop', x: 205, y: 111, w: 200, h: 38, t: '+ Marker · Delete marker', d: 'With + Marker on, click the waveform to add a chop; double-click adds one any time. Delete removes the selected one.' },
-    { n: 5, c: 'load', x: 418, y: 111, w: 356, h: 38, t: 'Select · Keep · Cut · Undo', d: 'Trim first: with Select on (or Shift held) drag a range, snapped to beats. Keep trims to it, Cut removes it, Undo (⌘Z) puts it back.' },
-    { n: 6, c: 'chop', x: 27, y: 154, w: 566, h: 38, t: 'Chop mode', d: 'Transients + Sensitivity for drums, Equal slices 4/8/16/32 for chords and songs. Chop re-runs it; Clear chops starts over.' },
-    { n: 7, c: 'nav', x: 603, y: 154, w: 127, h: 38, bdx: 135, bdy: 28, t: 'Zoom − + Fit', d: 'Zoom the waveform. Fit shows the whole sample again.' },
-    { n: 8, c: 'chop', x: 29, y: 200, w: 1122, h: 220, t: 'Waveform', d: 'Each shaded region is a chop; the purple flags are markers, numbered by pad. Click a chop to hear it, drag a flag to move it.' },
-    { n: 9, c: 'nav', x: 29, y: 426, w: 1122, h: 58, t: 'Overview + info', d: 'The whole sample in miniature: click to jump there. Below: length, chops, and the selection in bars.' },
-    { n: 10, c: 'pads', x: 77, y: 558, w: 470, h: 465, t: '16 pads', d: 'One chop per pad, laid out like the MPC. Shows pad name, key, length and flips (REV, +5st…).' },
-    { n: 11, c: 'pads', x: 469, y: 520, w: 131, h: 31, t: 'Banks', d: 'Appear when there are more than 16 chops (up to 64: banks A–D).' },
-    { n: 12, c: 'flip', x: 623, y: 509, w: 541, h: 400, t: 'Flip panel', d: 'Edits the selected chop: Reverse, Choke (chops cut each other off), Pitch ±24 semitones, Gain, Fades. ▶ auditions it.' },
-    { n: 13, c: 'flip', x: 634, y: 848, w: 300, h: 40, t: 'Reset · Apply to all · Export chop', d: 'Undo this chop’s flips, copy them to every chop, or save just this chop as a WAV.' },
+  const topHalf = { y0: 0, y1: 1108, el: 'crop1', legend: 'legend1', items: [
+    { n: 1, c: 'load', x: 809, y: 9, w: 82, h: 40, t: "Projects", d: "Everything saves by itself in this browser. Name a project to keep it, save a copy, reopen an old one, or Save to file for a backup." },
+    { n: 2, c: 'load', x: 894, y: 9, w: 109, h: 40, t: "Load sample", d: "Pick a file, or drop one anywhere on the page. Also opens saved .sfproj files." },
+    { n: 3, c: 'load', x: 13, y: 53, w: 1154, h: 42, t: "Status", d: "What just happened: chops found, BPM and where it came from, export results, errors." },
+    { n: 4, c: 'chop', x: 26, y: 110, w: 179, h: 40, t: "▶ Sample · Tap chop", d: "Play the sample (or just the selection). Tap chop drops a marker on each tap while it plays (or M)." },
+    { n: 5, c: 'chop', x: 205, y: 110, w: 203, h: 40, t: "+ Marker · Delete marker", d: "With + Marker on, click the waveform to add a chop; double-click adds one any time." },
+    { n: 6, c: 'load', x: 417, y: 110, w: 358, h: 40, t: "Select · Keep · Cut · Undo", d: "Trim first: drag a range, snapped to beats. Keep trims to it, Cut removes it, Undo (⌘Z) puts it back." },
+    { n: 7, c: 'chop', x: 26, y: 153, w: 571, h: 40, t: "Chop mode", d: "Transients + Sensitivity for drums, Equal slices for chords and songs. Chop re-runs it; Clear chops starts over." },
+    { n: 8, c: 'nav', x: 607, y: 153, w: 127, h: 40, t: "Zoom − + Fit", d: "Zoom the waveform. Fit shows the whole sample again." },
+    { n: 9, c: 'chop', x: 27, y: 198, w: 1126, h: 224, t: "Waveform", d: "Each shaded region is a chop; the flags are markers. Click a chop to hear it, drag a flag to move it." },
+    { n: 10, c: 'nav', x: 26, y: 423, w: 1128, h: 63, t: "Overview + info", d: "The whole sample in miniature: click to jump there. Below: length, chops, and the selection in bars." },
+    { n: 11, c: 'pads', x: 26, y: 545, w: 575, h: 34, t: "MIDI · Full level", d: "Click MIDI once to play from a controller (Chrome). Full level ignores how hard you hit." },
+    { n: 12, c: 'pads', x: 81, y: 583, w: 466, h: 466, t: "16 pads", d: "One chop per pad, laid out like the MPC. Shows key, length and flips. Bank buttons appear above 16 chops." },
+    { n: 13, c: 'flip', x: 633, y: 562, w: 521, h: 323, t: "Flip panel", d: "Changes the selected chop everywhere it plays: Reverse, Choke, Pitch, Gain, Fades." },
+    { n: 14, c: 'flip', x: 633, y: 844, w: 301, h: 40, t: "Reset · Apply to all · Export chop", d: "Undo this chop’s flips, copy them to every chop, or save just this chop as a WAV." },
   ]};
-  const bottomHalf = { y0: 1049, y1: 1640, el: 'crop2', legend: 'legend2', items: [
-    { n: 14, c: 'seq', x: 27, y: 1084, w: 70, h: 38, t: 'Play / Stop', d: 'Loops the pattern (Space does the same). Pads light up and a white outline runs along the grid.' },
-    { n: 15, c: 'tempo', x: 98, y: 1084, w: 320, h: 38, t: 'BPM · Detect · ½ · ×2 · Tap', d: 'Type a tempo, detect it from the audio, halve or double it, or tap it in.' },
-    { n: 16, c: 'seq', x: 430, y: 1084, w: 129, h: 38, t: 'Length', d: '4 bars by default; 2 or 1 bar gives bigger cells. Making it longer repeats what’s there.' },
-    { n: 17, c: 'seq', x: 561, y: 1084, w: 188, h: 38, t: 'Swing', d: 'Pushes every second 16th later for a shuffled feel. Applies to playback and exports.' },
-    { n: 18, c: 'seq', x: 27, y: 1124, w: 461, h: 38, bdx: 470, bdy: 28, t: 'Original · Flip style · Flip it · ◀ ▶ · Clear', d: 'Original = the loop as it was. Flip it rearranges pads A01–A16 in the chosen style: Random, Shuffle, Chop & stab, Stutter, Half-time, Reverse order, Call & response. ◀ ▶ step back through the last 20 flips.' },
-    { n: 19, c: 'seq', x: 29, y: 1171, w: 1122, h: 305, t: 'Step grid', d: 'All bars in one chart, violet lines between bars. Rows = pads, columns = 16th steps. Click a cell to place that chop there.' },
-    { n: 20, c: 'export', x: 27, y: 1536, w: 618, h: 38, t: 'Export options', d: 'Bit depth, and whether the zip includes the MPC drum program (.xpm) and the sequence (.mpcpattern).' },
-    { n: 21, c: 'export', x: 643, y: 1536, w: 94, h: 38, t: 'Chops .zip', d: 'Every chop as a WAV with flips baked in, plus the .xpm and .mpcpattern, in one folder.' },
-    { n: 22, c: 'export', x: 752, y: 1536, w: 190, h: 38, t: 'Bars · Pattern .wav', d: 'Renders the beat to one WAV, exactly that many bars, ready to loop (the pattern repeats if Bars is longer). Bars also sets the .mpcpattern length.' },
+  const bottomHalf = { y0: 1108, y1: 1779, el: 'crop2', legend: 'legend2', items: [
+    { n: 15, c: 'tempo', x: 26, y: 1124, w: 400, h: 40, t: "Beat", d: "Drums to play against (B). 13 styles." },
+    { n: 16, c: 'tempo', x: 473, y: 1124, w: 136, h: 40, t: "Tempo", d: "What the drums and pattern play at. Chops are warped to it." },
+    { n: 17, c: 'tempo', x: 619, y: 1130, w: 449, h: 28, t: "Drums · Fills · Drums with Play", d: "Level, a fill every 4th bar, and whether ▶ Play starts the drums too." },
+    { n: 18, c: 'tempo', x: 64, y: 1166, w: 375, h: 40, t: "Warp", d: "How chops fit the Tempo: keep pitch, repitch like a record, or off." },
+    { n: 19, c: 'seq', x: 26, y: 1262, w: 147, h: 40, t: "Play · Rec", d: "Space plays. Rec (T) counts in one bar, then the pads you play land on the nearest step." },
+    { n: 20, c: 'tempo', x: 256, y: 1262, w: 442, h: 40, t: "Sample BPM", d: "The sample’s own tempo. Detect, halve, double, tap, or say how many bars it is." },
+    { n: 21, c: 'seq', x: 755, y: 1262, w: 270, h: 40, t: "Length · Swing", d: "4 bars by default; 1 or 2 give bigger cells. Swing pushes every second 16th later." },
+    { n: 22, c: 'seq', x: 26, y: 1304, w: 404, h: 40, t: "Original · Style · Sound", d: "Original = the loop as it was. Style picks one of 7 flips; Sound adds reversed lead-ins, pitch, rolls, cuts and volume." },
+    { n: 23, c: 'seq', x: 430, y: 1304, w: 249, h: 40, t: "Flip it · ◀ ▶ · Clear", d: "Makes a new flip. ◀ ▶ step back through the last 20 flips and takes." },
+    { n: 24, c: 'flip', x: 35, y: 1355, w: 1108, h: 40, t: "Step editor", d: "Turn on Edit steps (or Shift-click a step), then set its reverse, pitch, volume, roll and length." },
+    { n: 25, c: 'seq', x: 26, y: 1404, w: 1128, h: 271, t: "Step grid", d: "Rows = pads, columns = 16ths. In a cell: ◀ reversed, ▲ ▼ pitch, a number = roll, part-filled = cut short, darker = quieter." },
+    { n: 26, c: 'export', x: 87, y: 1734, w: 555, h: 40, t: "Export options", d: "Bit depth, and whether the zip includes the MPC program (.xpm) and the pattern." },
+    { n: 27, c: 'export', x: 642, y: 1734, w: 96, h: 40, t: "Chops .zip", d: "Every chop as a WAV, plus extra pads for steps with their own sound." },
+    { n: 28, c: 'export', x: 782, y: 1734, w: 159, h: 40, t: "Bars · Pattern .wav", d: "Renders the pattern to one loop-ready WAV, without the drums." },
   ]};
 
   function build(spec) {
@@ -254,7 +264,7 @@
       b.className = 'badge';
       b.textContent = it.n;
       // bdx/bdy (screenshot px) nudge a badge off a neighbouring control.
-      const bx = Math.max(2, (it.x + (it.bdx || 0)) * k - 4), by = Math.max(2, (it.y + (it.bdy || 0) - spec.y0) * k - 19);
+      const bx = Math.max(2, (it.x + (it.bdx || 0)) * k - 7), by = Math.max(2, (it.y + (it.bdy || 0) - spec.y0) * k - 9);
       b.style.cssText = `--c:${C(it.c)};left:${bx}px;top:${by}px`;
       crop.appendChild(b);
       const li = document.createElement('div');
