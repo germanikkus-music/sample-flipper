@@ -27,6 +27,12 @@
     return null;
   };
 
+  // "MPK mini Plus II DAW Port" and "Launchpad Mini MK3 LPMiniMK3 MIDI Out"
+  // become "MPK mini Plus II" and "Launchpad Mini MK3".
+  SF.deviceName = function (port) {
+    return String(port || 'MIDI').replace(/\s+(LP\w+\s+)?(MIDI|DAW|Plugin)\s+(Port|Out|In)$/i, '');
+  };
+
   // The MPK mini Plus sends its pads on two ports at once: drop the copy.
   SF.isMidiCopy = function (data, port, t) {
     const key = Array.from(data).join();

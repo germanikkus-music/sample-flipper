@@ -1086,7 +1086,9 @@
 
   function connectMidi() {
     return SF.connectMidi(onMidi, function (names) {
-      const shown = names.filter(function (n, i) { return names.indexOf(n) === i; });
+      // One name per controller: most show up as several ports.
+      const shown = names.map(SF.deviceName).filter(function (n, i, all) { return all.indexOf(n) === i; });
+      $('midiInfo').title = names.join('\n');
       $('midiInfo').textContent = shown.length ? shown.join(', ') : 'no controller found: plug it in';
       $('midiBtn').classList.toggle('on', shown.length > 0);
     });
