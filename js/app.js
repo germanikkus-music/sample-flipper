@@ -33,7 +33,7 @@
     voices: [],
     history: [],    // buffers before each Keep / Cut, for Undo
     audioId: '',    // changes whenever the audio does (for saving)
-    launchpad: 'block', // which Launchpad pads play here: 'block' (bottom-left 16), 'all' or 'keys' (channel 16)
+    launchpad: 'block', // which Launchpad pads play here: 'block' (bottom-left 16), 'all' or 'user' (channel 16)
     fullLevel: false, // MIDI hits ignore how hard you play
   };
 
@@ -1120,12 +1120,12 @@
     askForClick();
     const vel = S.fullLevel ? 1 : Math.max(0.15, Math.round(ev.vel * 100) / 100);
     if (ev.lp) {
-      // Channel 16 means the Launchpad's Keys page was set up for this app.
-      if (ev.ch === 16 && S.launchpad !== 'keys') {
-        setLaunchpad('keys');
-        status('Launchpad: the Keys page now plays your chops. Its other pages are left to the MPC.', 'ok');
+      // Channel 16 means the Launchpad's User page was set up for this app.
+      if (ev.ch === 16 && S.launchpad !== 'user') {
+        setLaunchpad('user');
+        status('Launchpad: the User page now plays your chops. Drums and Keys are left to the MPC.', 'ok');
       }
-      if (S.launchpad === 'keys') {
+      if (S.launchpad === 'user') {
         if (ev.ch === 16) hitPad(ev.pad, { vel: vel, ms: ms });
         return;
       }
@@ -1408,7 +1408,8 @@
     if (typeof p.beatFills === 'boolean') S.beatFills = p.beatFills;
     if (typeof p.beatWithPlay === 'boolean') S.beatWithPlay = p.beatWithPlay;
     if (['stretch', 'repitch', 'off'].indexOf(p.warp) >= 0) S.warp = p.warp;
-    if (['block', 'all', 'keys'].indexOf(p.launchpad) >= 0) S.launchpad = p.launchpad;
+    if (['block', 'all', 'user'].indexOf(p.launchpad) >= 0) S.launchpad = p.launchpad;
+    else if (p.launchpad === 'keys') S.launchpad = 'user'; // its name in v1.5
     else if (p.padLock === false) S.launchpad = 'all';
     if (typeof p.nudge === 'number') sync.nudge = p.nudge;
     $('launchpad').value = S.launchpad;

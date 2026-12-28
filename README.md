@@ -98,14 +98,14 @@ again. After that a double-click works.
      the bank on screen.
    - **Drums page, all 64**: the four blocks are banks A (bottom left), B (top
      left), C (bottom right) and D (top right).
-   - **Keys page only (ch 16)**: the Keys page is for Sample Flipper and the
-     other pages are left to MPC Desktop. The Keys page is a piano from the
-     factory, so swap it once in Novation Components (components.novationmusic.com):
+   - **User page only (ch 16)**: the User page is for Sample Flipper, and
+     Drums and Keys are left to MPC Desktop. Set the User page up once in
+     Novation Components (components.novationmusic.com):
      make a custom mode for the Launchpad Mini MK3 with four **Drum Grids**
      covering the 8×8, laid out and numbered like the Drums page (bottom left
      starts at note 36, top left 52, bottom right 68, top right 84), set every
-     grid to **MIDI channel 16**, and send it to the Launchpad in place of
-     Keys. The app switches to this setting by itself when it hears channel 16.
+     grid to **MIDI channel 16**, and send it to the Launchpad's
+     User slot. The app switches to this setting by itself when it hears channel 16.
      In the MPC, turn off **Global** for the Launchpad (Preferences → MIDI /
      Sync → Input Ports), leave **Track** on, and set the track's MIDI Input
      Port to the Launchpad and its channel to 1.
