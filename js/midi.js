@@ -41,8 +41,9 @@
     return copy;
   };
 
-  // onEvent(event, timeStamp); onPorts(array of input names).
-  SF.connectMidi = function (onEvent, onPorts) {
+  // onEvent(event, timeStamp); onPorts(array of input names);
+  // onClock(data, timeStamp, port id) gets MIDI clock messages.
+  SF.connectMidi = function (onEvent, onPorts, onClock) {
     if (!navigator.requestMIDIAccess) return Promise.reject(new Error('This browser has no MIDI. Use Chrome.'));
     if (access) return Promise.resolve();
     return navigator.requestMIDIAccess().then(function (a) {
@@ -52,6 +53,11 @@
         a.inputs.forEach(function (port) {
           names.push(port.name);
           port.onmidimessage = function (e) {
+            const b = e.data[0];
+            if (b >= 0xF8 || b === 0xF2) { onClock(e.data, e.timeStamp, port.id); return; }
+            // The IAC Driver joins apps on this Mac. It brings the MPC's clock;
+            // notes the MPC's tracks send there aren't you playing pads.
+            if (/\bIAC\b/i.test(port.name || '')) return;
             const ev = SF.parseMidi(e.data, port.name || '');
             if (ev && !SF.isMidiCopy(e.data, port.id, e.timeStamp)) onEvent(ev, e.timeStamp);
           };

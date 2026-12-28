@@ -373,3 +373,8 @@ body.dragging .drop-overlay { display: flex; }
 .proj-info { flex: 1; min-width: 0; display: grid; }
 .proj-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-info span { color: var(--dim); font-size: 12px; }
+
+/* Following the MPC */
+#nudge { width: 66px; }
+.sync-info { font-size: 12px; color: var(--dim); }
+.sync-info.live { color: var(--cyan); }

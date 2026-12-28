@@ -79,6 +79,7 @@
       <div class="midi-row">
         <button id="midiBtn" class="btn" title="Play the pads from a MIDI controller (Chrome)">MIDI</button>
         <span id="midiInfo" class="dim">off</span>
+        <label class="check small" title="Only the Launchpad's bottom-left 16 pads play here (the bank on screen), so the other three blocks are free for the MPC"><input type="checkbox" id="padLock" checked> Launchpad: bottom left only</label>
         <label class="check small" title="Every MIDI hit at full volume, however hard you play"><input type="checkbox" id="fullLevel"> Full level</label>
       </div>
       <div class="pads" id="pads"></div>
@@ -132,6 +133,11 @@
           </select>
         </label>
         <button id="matchBeat" class="btn ghost" title="Set the Tempo to the sample's own tempo, so nothing is warped">Tempo = sample</button>
+      </div>
+      <div class="group">
+        <label class="check" title="Play, stop and tempo come from MPC Desktop's MIDI clock. One-time setup is in the Guide."><input type="checkbox" id="mpcSync"> Follow MPC</label>
+        <label class="num" id="nudgeWrap" hidden title="Shift the chops against the MPC, in milliseconds. Late chops: go below 0. Early chops: go above.">Nudge <input id="nudge" type="number" min="-200" max="200" step="5" value="0"> ms</label>
+        <span id="syncInfo" class="sync-info"></span>
       </div>
       <div class="beat-dots" id="beatDots"><i></i><i></i><i></i><i></i><span id="beatBar"></span></div>
     </div>
@@ -246,6 +252,7 @@
   <script src="js/xpm.js"></script>
   <script src="js/steps.js"></script>
   <script src="js/midi.js"></script>
+  <script src="js/sync.js"></script>
   <script src="js/store.js"></script>
   <script src="js/app.js"></script>
 </body>

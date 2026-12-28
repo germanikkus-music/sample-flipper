@@ -33,6 +33,7 @@
     voices: [],
     history: [],    // buffers before each Keep / Cut, for Undo
     audioId: '',    // changes whenever the audio does (for saving)
+    padLock: true,  // Launchpad: only its bottom-left 16 pads play here
     fullLevel: false, // MIDI hits ignore how hard you play
   };
 
@@ -795,7 +796,7 @@
 
   const seq = { playing: false, pending: false, step: 0, queue: [], withBeat: false };
   const beat = { on: false, pending: false, step: 0, bar: 0, ui: [], taps: [] };
-  const clock = { running: false, next: 0, timer: 0, count: 0 };
+  const clock = { running: false, next: 0, last: 0, timer: 0, count: 0 };
 
   // For the offline render (Pattern .wav): step k of a pattern starting at base.
   function stepTime(stepIndex, base) {
@@ -807,7 +808,7 @@
     if (clock.running) return;
     const ctx = SF.getContext();
     clock.running = true;
-    clock.next = ctx.currentTime + 0.06;
+    clock.next = follower.run ? syncJoin(ctx) : ctx.currentTime + 0.06;
     // After a count-in, a hit just before bar 1 still counts as bar 1.
     if (clock.count) seq.anchor = { step: 0, t: clock.next + clock.count * stepDur() };
     seq.startT = seq.anchor ? seq.anchor.t : Infinity;
@@ -826,7 +827,9 @@
   // Schedules every step that falls in the next 120 ms.
   function clockTick() {
     const ctx = SF.getContext();
-    while (clock.next < ctx.currentTime + 0.12) clockStep(ctx, clock.next);
+    // The MPC's clock keeps correcting when the next step falls.
+    if (follower.run) clock.next = Math.max(syncTime(sync.step), clock.last + 0.02);
+    while (clock.running && clock.next < ctx.currentTime + 0.12) clockStep(ctx, clock.next);
   }
 
   function clockStep(ctx, t) {
@@ -836,11 +839,13 @@
       clock.next = t + stepDur();
       return;
     }
+    clock.last = t;
+    if (follower.run) syncStep(t);
     // Newcomers come in on bar 1 of whatever is already playing.
-    if (beat.pending && (!seq.playing || seq.step % STEPS === 0)) {
+    else if (beat.pending && (!seq.playing || seq.step % STEPS === 0)) {
       beat.pending = false; beat.on = true; beat.step = 0; beat.bar = 0;
     }
-    if (seq.pending && (!beat.on || beat.step === 0)) {
+    if (!follower.run && seq.pending && (!beat.on || beat.step === 0)) {
       seq.pending = false; seq.playing = true; seq.step = 0; seq.startT = t; seq.skip = null;
     }
     if (beat.on) {
@@ -866,7 +871,8 @@
       seq.queue.push({ step: seq.step, time: t });
       if (++seq.step >= totalSteps()) seq.step = 0;
     }
-    clock.next = t + 60 / S.tempo / 4;
+    if (follower.run) clock.next = syncTime(++sync.step);
+    else clock.next = t + stepDur();
   }
 
   let shownTransport = '';
@@ -910,7 +916,7 @@
     prewarm(true);
     seq.anchor = null;
     seq.skip = null;
-    clock.count = countIn && !clock.running ? countSteps() : 0;
+    clock.count = countIn && !clock.running && !follower.run ? countSteps() : 0;
     clockStart();
     renderTransport();
   }
@@ -1017,6 +1023,11 @@
     addToHistory('take');
     rec.on = true;
     rec.hits = 0;
+    if (sync.on && !follower.run && !seq.playing && !seq.pending) {
+      renderTransport();
+      status('Ready to record. Press Play on the MPC and play your chops: recording starts with it.');
+      return;
+    }
     if (!seq.playing && !seq.pending) seqStart(true);
     renderTransport();
     status('Recording. Play the pads (screen, keys or MIDI) and each hit snaps to the nearest step, on top of what\'s there. ● Rec keeps it going without recording; ■ Stop ends it.');
@@ -1029,11 +1040,19 @@
     renderTransport();
   }
 
+  // Which audio is leaving the speakers right now, or null when the browser's
+  // answer is out of date (it can be just after the audio wakes up).
+  function outputStamp(ctx) {
+    const o = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+    return o && o.contextTime > 0 && Math.abs(ctx.currentTime - o.contextTime) < 0.5 &&
+      Math.abs(performance.now() - o.performanceTime) < 500 ? o : null;
+  }
+
   // The audio-clock time of a hit as you heard it. ms: the event's timeStamp.
   function hitTime(ms) {
     const ctx = SF.getContext();
-    const o = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
-    if (o && o.contextTime > 0 && Math.abs(ctx.currentTime - o.contextTime) < 0.5) {
+    const o = outputStamp(ctx);
+    if (o) {
       return o.contextTime + (ms - o.performanceTime) / 1000;
     }
     return ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0) - (performance.now() - ms) / 1000;
@@ -1076,10 +1095,12 @@
   }
 
   function onMidi(ev, ms) {
-    if (ev.type === 'play') { if (chopCount()) seq.playing || seq.pending ? seqStop() : seqStart(); return; }
+    if (ev.type === 'play') { if (sync.on) return; if (chopCount()) seq.playing || seq.pending ? seqStop() : seqStart(); return; }
     if (ev.type === 'rec') { recButton(); return; }
     const vel = S.fullLevel ? 1 : Math.max(0.15, Math.round(ev.vel * 100) / 100);
-    // 16-pad controllers follow the bank on screen; a Launchpad reaches all 64.
+    // 16-pad controllers follow the bank on screen. A Launchpad has 64 pads: its
+    // bottom-left 16 do the same, and the rest play here only with the lock off.
+    if (ev.type === 'pad' && ev.pad > 15 && S.padLock) return;
     if (ev.type === 'pad') hitPad(ev.pad < 16 ? S.bank * 16 + ev.pad : ev.pad, { vel: vel, ms: ms });
     else hitPad(S.selected, { vel: vel, pitch: ev.semis, ms: ms });
   }
@@ -1091,8 +1112,130 @@
       $('midiInfo').title = names.join('\n');
       $('midiInfo').textContent = shown.length ? shown.join(', ') : 'no controller found: plug it in';
       $('midiBtn').classList.toggle('on', shown.length > 0);
-    });
+      sync.iac = names.some(function (n) { return /\bIAC\b/i.test(n); });
+      renderSync();
+    }, onClock);
   }
+  // ---------- following the MPC ----------
+  //
+  // With Follow MPC on, the MPC's MIDI clock replaces the app's own: its Play
+  // starts the pattern, its Stop stops it, and every step is placed from its
+  // ticks. The ticks also drive the scheduler, so it keeps time with the MPC's
+  // window in front (browsers slow a hidden page's timers down).
+
+  const sync = { on: false, step: 0, now: false, nudge: 0, off: null, iac: false, bpm: 0, shown: '' };
+  const follower = new SF.ClockFollower();
+
+  // The audio-clock time that comes out of the speakers at a page time (ms).
+  function syncMap() {
+    const ctx = SF.getContext();
+    const o = outputStamp(ctx);
+    const off = o
+      ? o.contextTime - o.performanceTime / 1000
+      : ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0) - performance.now() / 1000;
+    if (sync.off === null || Math.abs(off - sync.off) > 0.03) sync.off = off;
+    else sync.off += (off - sync.off) * 0.05;
+  }
+
+  function syncTime(k) { return follower.stepTime(k) / 1000 + sync.off + sync.nudge / 1000; }
+
+  // Where to come in: the first step from the top, or the next one still ahead.
+  function syncJoin(ctx) {
+    if (!sync.now) {
+      sync.step = Math.max(0, Math.floor(follower.n / 6));
+      while (syncTime(sync.step) < ctx.currentTime) sync.step++;
+    }
+    clock.last = 0;
+    return syncTime(sync.step);
+  }
+
+  // Puts the pattern and the drums where the MPC is.
+  function syncStep(t) {
+    const pos = Math.max(0, follower.pos + sync.step);
+    const join = sync.now || pos % STEPS === 0;
+    if (join && beat.pending) { beat.pending = false; beat.on = true; }
+    if (join && seq.pending) { seq.pending = false; seq.playing = true; seq.startT = t; seq.skip = null; }
+    sync.now = false;
+    const n = SF.Beat.steps(S.beatStyle);
+    if (beat.on) { beat.step = pos % n; beat.bar = Math.floor(pos / n); }
+    if (seq.playing) seq.step = pos % totalSteps();
+  }
+
+  function onClock(data, ms, port) {
+    if (!sync.on) return;
+    const what = follower.message(data, ms, port, S.tempo);
+    if (what === 'start') {
+      sync.off = null;
+      syncMap();
+      syncStart();
+    } else if (what === 'stop') {
+      syncStop();
+    } else if (what === 'tick') {
+      syncMap();
+      if (follower.ticks.length >= 24 && follower.n % 12 === 0) {
+        sync.bpm = follower.bpm();
+        if (sync.bpm >= 40 && sync.bpm <= 240 && Math.abs(sync.bpm - S.tempo) > 0.05) setTempo(sync.bpm, true);
+      }
+      if (follower.run && clock.running) clockTick();
+    }
+    renderSync();
+  }
+
+  function syncStart() {
+    const armed = rec.on;
+    if (seq.playing || seq.pending) seqStop();
+    if (beat.on || beat.pending) beatStop();
+    if (!S.buffer || !chopCount()) return;
+    sync.step = 0;
+    sync.now = true;
+    seqStart();
+    if (armed) { rec.on = true; renderTransport(); }
+    if (SF.getContext().state !== 'running') {
+      status('The MPC is playing, but Chrome keeps this page silent until you click it once. Click anywhere here, then press Play on the MPC again.', 'error');
+    }
+  }
+
+  function syncStop() {
+    sync.now = false;
+    if (seq.playing || seq.pending) seqStop();
+    if (beat.on || beat.pending) beatStop();
+    setRecording(false);
+  }
+
+  function setSync(on) {
+    if (sync.on && !on && follower.run) syncStop();
+    sync.on = on;
+    sync.bpm = 0;
+    Object.assign(follower, new SF.ClockFollower());
+    $('mpcSync').checked = on;
+    $('nudgeWrap').hidden = !on;
+    renderSync();
+  }
+
+  function renderSync() {
+    const txt = !sync.on ? ''
+      : follower.run ? 'Playing with the MPC' + (sync.bpm ? ' at ' + sync.bpm + ' BPM' : '')
+      : performance.now() - follower.last < 1500 && follower.last ? 'Hearing the MPC' + (sync.bpm ? ' at ' + sync.bpm + ' BPM' : '') + '. Press Play on it.'
+      : sync.iac ? 'Ready. Press Play on the MPC.'
+      : 'No IAC Driver yet: turn it on in Audio MIDI Setup (steps in the Guide).';
+    if (txt === sync.shown) return;
+    sync.shown = txt;
+    $('syncInfo').textContent = txt;
+    $('syncInfo').classList.toggle('live', follower.run);
+    $('tempo').disabled = $('tempoTap').disabled = sync.on && follower.run;
+  }
+
+  setInterval(function () {
+    if (!sync.on) return;
+    if (follower.lost(performance.now())) {
+      syncStop();
+      status('The MPC\'s clock stopped coming, so the pattern stopped too.', 'error');
+    }
+    renderSync();
+  }, 500);
+
+  SF.onClock = onClock;
+  SF.follower = follower;
   SF.onMidi = onMidi;
   SF.hitPad = hitPad;
   SF.nearestStep = nearestStep;
@@ -1207,7 +1350,7 @@
     try {
       localStorage.setItem('sf.beat', JSON.stringify({
         beatStyle: S.beatStyle, beatLevel: S.beatLevel, beatFills: S.beatFills, beatWithPlay: S.beatWithPlay,
-        warp: S.warp, tempo: S.tempo, tempoSet: S.tempoSet,
+        warp: S.warp, tempo: S.tempo, tempoSet: S.tempoSet, padLock: S.padLock, sync: sync.on, nudge: sync.nudge,
       }));
     } catch (e) { /* private mode */ }
   }
@@ -1220,6 +1363,11 @@
     if (typeof p.beatFills === 'boolean') S.beatFills = p.beatFills;
     if (typeof p.beatWithPlay === 'boolean') S.beatWithPlay = p.beatWithPlay;
     if (['stretch', 'repitch', 'off'].indexOf(p.warp) >= 0) S.warp = p.warp;
+    if (typeof p.padLock === 'boolean') S.padLock = p.padLock;
+    if (typeof p.nudge === 'number') sync.nudge = p.nudge;
+    $('padLock').checked = S.padLock;
+    $('nudge').value = sync.nudge;
+    setSync(!!p.sync);
     if (p.tempoSet && p.tempo >= 40 && p.tempo <= 240) { S.tempo = p.tempo; S.tempoSet = true; }
   }
 
@@ -1916,6 +2064,17 @@
 
   // Playing live.
   $('recBtn').addEventListener('click', recButton);
+  $('padLock').addEventListener('change', function (e) { S.padLock = e.target.checked; saveBeat(); });
+  $('mpcSync').addEventListener('change', function (e) {
+    setSync(e.target.checked);
+    saveBeat();
+    if (sync.on) connectMidi().catch(function (err) { status(err.message, 'error'); });
+  });
+  $('nudge').addEventListener('change', function (e) {
+    sync.nudge = Math.max(-200, Math.min(200, parseInt(e.target.value, 10) || 0));
+    e.target.value = sync.nudge;
+    saveBeat();
+  });
   $('fullLevel').addEventListener('change', function (e) { S.fullLevel = e.target.checked; });
   $('midiBtn').addEventListener('click', function () {
     connectMidi().then(function () {

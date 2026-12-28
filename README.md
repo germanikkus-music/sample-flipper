@@ -92,6 +92,9 @@ again. After that a double-click works.
    to how it was. **MIDI** (above the pads, needs Chrome) connects a
    controller: pads (channel 10, note 36 up, or a Launchpad) play the pads,
    and keys play the selected pad at other pitches with middle C as recorded.
+   With **Launchpad: bottom left only** on (the default), only the Launchpad's
+   bottom-left 16 pads play here, always the bank on screen, so the other
+   three blocks are free for MPC Desktop. Turn it off to reach all 64 chops.
    How hard you hit sets the step's volume unless **Full level** is on. On an
    MPK mini Plus the Play and Record buttons work too.
 8. **Beat**: a drum beat to play your chops against (the same drums as
@@ -132,6 +135,20 @@ again. After that a double-click works.
    - The pattern is always in 4/4 steps. Over a 3/4 style it keeps the beat
      but its bars won't line up with the drum bars, so use a 3/4 style for
      3/4 samples played by hand on the pads.
+   - **Follow MPC**: the pattern starts, stops and takes its tempo from MPC
+     Desktop, using the MPC's MIDI clock. Set it up once:
+     1. In **Audio MIDI Setup** on the Mac: **Window → Show MIDI Studio**,
+        double-click **IAC Driver**, tick **Device is online**.
+     2. In the MPC's **Preferences → MIDI / Sync**: **Sync Output** = MIDI
+        Clock, and under **Output Ports** turn on **Sync** for the IAC Driver.
+     3. Tick **Follow MPC** here.
+
+     Then press Play on the MPC. Press **● Rec** first to record from its bar
+     1. Pressing ▶ Play here while the MPC runs joins at its next bar. Untick
+     **Drums with ▶ Play** if the MPC has the drums. The first hit can come
+     about 20 ms late, because a clock can't announce its start ahead of
+     time; everything after it is on the grid. If the chops sit late or early
+     all the way through, change **Nudge** (below 0 = earlier). Needs Chrome.
 9. **Export**:
    - **Chops .zip**: one WAV per chop with flips baked in, plus an MPC drum
      program (`.xpm`) in the same folder. Unzip, copy the folder to your MPC
@@ -210,6 +227,7 @@ js/analysis.js        transient and BPM detection
 js/beat.js            drum beat styles and synth drums (from Chord Stage)
 js/steps.js           what a step can change, and Flip it's sound changes
 js/midi.js            MIDI controller input
+js/sync.js            follows the MPC's MIDI clock
 js/store.js           saved projects and .sfproj files
 js/waveform.js        waveform, zoom, markers
 js/xpm.js             MPC drum program writer
