@@ -1127,6 +1127,16 @@
   }
 
   function connectMidi() {
+    if ($('midiInfo').textContent === 'off') $('midiInfo').textContent = 'waiting: click Allow if Chrome asks';
+    return openMidi().then(function () {
+      try { localStorage.setItem('sf.midi', '1'); } catch (e) { /* private mode */ }
+    }, function (err) {
+      $('midiInfo').textContent = 'off';
+      throw err;
+    });
+  }
+
+  function openMidi() {
     return SF.connectMidi(onMidi, function (names) {
       // One name per controller: most show up as several ports.
       const shown = names.map(SF.deviceName).filter(function (n, i, all) { return all.indexOf(n) === i; });
@@ -2100,7 +2110,11 @@
       status('MIDI is on. Pads (notes 36 up) play the pads; keys play the selected pad at other pitches, with middle C as recorded.', 'ok');
     }).catch(function (err) { status(err.message, 'error'); });
   });
-  SF.midiAllowed().then(function (yes) { if (yes) connectMidi().catch(function () { /* the button still works */ }); });
+  // Used before: connect again after a reload, even when Chrome has to ask
+  // (it forgets the answer for a page opened from a file, or allowed just once).
+  let usedMidi = false;
+  try { usedMidi = !!localStorage.getItem('sf.midi'); } catch (e) { /* private mode */ }
+  SF.midiAllowed().then(function (yes) { if (yes || usedMidi) connectMidi().catch(function () { /* the button still works */ }); });
 
   // Projects.
   $('projBtn').addEventListener('click', function () {
