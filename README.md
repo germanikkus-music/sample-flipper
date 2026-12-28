@@ -217,7 +217,7 @@ js/zip.js             tiny ZIP writer (no libraries)
 js/app.js             UI, pads, sequencer + beat clock, warp, exports
 Sample Flipper.command  double-click launcher for macOS
 docs/guide.html       color-coded guide (the Guide link in the app)
-docs/Sample Flipper Guide.pdf  the same guide as a 3-page PDF
+docs/Sample Flipper Guide.pdf  the same guide as a 4-page PDF
 ```
 
 To rebuild the PDF after editing `docs/guide.html`, open the guide in Chrome and

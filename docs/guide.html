@@ -87,6 +87,18 @@
   .item p { margin: 1px 0 0; font-size: 10px; color: var(--text); }
   .zones { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; font-size: 10px; color: var(--dim); }
   .zones span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--c); margin-right: 5px; vertical-align: -1px; }
+  /* How-to page */
+  .howto { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .how { background: var(--panel); border: 1.5px solid var(--c); border-radius: 10px; padding: 12px 14px; }
+  .how.wide { grid-column: 1 / -1; }
+  .how h3 { margin: 0 0 7px; font-size: 14px; color: var(--c); }
+  .how ol { margin: 0; padding-left: 18px; font-size: 11.5px; }
+  .how li { margin-bottom: 5px; }
+  .how li::marker { color: var(--c); font-weight: 700; }
+  .how .tip { margin: 8px 0 0; padding-top: 7px; border-top: 1px solid var(--line); font-size: 10.5px; color: var(--dim); }
+  .marks { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 11px; }
+  .marks span { display: inline-flex; align-items: center; gap: 6px; }
+  .marks i { width: 18px; height: 18px; border-radius: 3px; background: #2f9bff; color: #fff; font: 700 10px/18px sans-serif; text-align: center; }
   .foot { position: absolute; bottom: 0.3in; left: 0.45in; right: 0.45in; display: flex; justify-content: space-between; color: #5d6577; font-size: 9px; }
 </style>
 </head>
@@ -102,7 +114,7 @@
     <span class="logo">SAMPLE<b>FLIPPER</b></span>
     <span class="maker">Germanikkus · Quick guide</span>
   </div>
-  <p class="sub">Load a sample, chop it, flip the chops, build a new beat, and take it to your MPC Live III. The colors match the areas marked on pages 2 and 3.</p>
+  <p class="sub">Load a sample, chop it, flip the chops, build a new beat, and take it to your MPC Live III. The colors match the areas marked on pages 2 and 3. Page 4 walks you through it step by step.</p>
 
   <h2>The workflow</h2>
   <div class="flow">
@@ -181,7 +193,7 @@
       <tr><td>Phone</td><td>Tap pads, pinch to zoom, drag markers. Same features, stacked layout.</td></tr>
     </table>
   </div>
-  <div class="foot"><span>Sample Flipper · ~/Germanikkus/sample-flipper · open index.html</span><span>1 / 3</span></div>
+  <div class="foot"><span>Sample Flipper · ~/Germanikkus/sample-flipper · open index.html</span><span>1 / 4</span></div>
 </section>
 
 <!-- PAGE 2: top of the screen -->
@@ -193,7 +205,7 @@
   </div>
   <div class="shot" style="width: 80%; margin: 0 auto"><div class="crop" id="crop1"></div></div>
   <div class="legend" id="legend1"></div>
-  <div class="foot"><span>Sample Flipper · quick guide</span><span>2 / 3</span></div>
+  <div class="foot"><span>Sample Flipper · quick guide</span><span>2 / 4</span></div>
 </section>
 
 <!-- PAGE 3: bottom of the screen -->
@@ -204,7 +216,35 @@
   </div>
   <div class="shot"><div class="crop" id="crop2"></div></div>
   <div class="legend" id="legend2"></div>
-  <div class="foot"><span>Sample Flipper · quick guide</span><span>3 / 3</span></div>
+  <div class="foot"><span>Sample Flipper · quick guide</span><span>3 / 4</span></div>
+</section>
+
+<!-- PAGE 4: step by step -->
+<section class="page">
+  <div class="pagehead"><span class="logo">SAMPLE<b>FLIPPER</b></span><h2 style="margin:0">Step by step</h2></div>
+  <div class="howto">
+    <div class="how" style="--c: var(--chop)"><h3>Get a sample ready</h3>
+      <ol><li>Drop the sample on the page.</li><li>Check <b>Sample BPM</b>. If it’s off, use ½, ×2, or set <b>Sample is</b> to its number of bars.</li><li>Too long? Turn on <b>Select</b>, drag over the part you want, press <b>Keep</b>.</li><li>Pick <b>Transients</b> for drums or <b>Equal slices</b> for chords and songs.</li></ol>
+      <p class="tip">To chop by hand, double-click the waveform, or press <b>Tap chop</b> and tap along.</p></div>
+    <div class="how" style="--c: var(--seq)"><h3>Make a flip</h3>
+      <ol><li>Pick a style, such as <b>Chop &amp; stab</b>.</li><li>Set <b>Sound</b>: As is only moves chops. Some or Lots of changes also reverses, pitches, rolls and cuts them.</li><li>Press <b>Flip it</b>, then <kbd class="k">Space</kbd> to hear it with the drums.</li><li>Not it? Press <b>Flip it</b> again. <b>◀ ▶</b> go back through the last 20.</li></ol>
+      <p class="tip">Edits you make to a flip stay with it.</p></div>
+    <div class="how" style="--c: var(--flip)"><h3>Change one step</h3>
+      <ol><li>Turn on <b>Edit steps</b> and click a step in the grid.</li><li>Set its Reverse, Pitch, Volume, Roll and Length.</li><li>Turn <b>Edit steps</b> off to go back to adding and removing steps.</li></ol>
+      <p class="tip">To swell into a hit: put the chop a few steps before it, tick <b>Reverse</b>, and set <b>Length</b> to the steps in between.</p></div>
+    <div class="how" style="--c: var(--pads)"><h3>Play it in live</h3>
+      <ol><li>Plug in your MPK mini or Launchpad, open the app in Chrome, press <b>MIDI</b> and allow it.</li><li>Press <b>● Rec</b> (<kbd class="k">T</kbd>). You get a one-bar count-in.</li><li>Play the pads. Each hit lands on the nearest step.</li><li>Press <b>■ Stop</b>. Didn’t like it? <b>◀</b> puts back what you had.</li></ol>
+      <p class="tip">No controller? The keyboard and on-screen pads record too. On the MPK, the keys play the selected chop at other pitches; middle C is as recorded.</p></div>
+    <div class="how" style="--c: var(--load)"><h3>Save and reopen</h3>
+      <ol><li>Your work saves by itself, and your last session reopens with the page.</li><li>To keep one for good, press <b>Projects</b>, type a name, press <b>Save</b>.</li><li>To go back to one, press <b>Projects</b>, then <b>Open</b>.</li><li>For a backup, press <b>Save to file</b>. <b>Load sample</b> opens it again.</li></ol>
+      <p class="tip">Only the last 5 unnamed sessions are kept. Saves stay in the browser you made them in.</p></div>
+    <div class="how" style="--c: var(--export)"><h3>Take it to the MPC</h3>
+      <ol><li>Set <b>Bars</b> to the length you want.</li><li>Press <b>Chops .zip</b>, unzip it, and copy the whole folder to the MPC.</li><li>Load the <b>.xpm</b> on a track, then import the <b>.mpcpattern</b> into that track.</li></ol>
+      <p class="tip">Steps with their own pitch, reverse or length are on extra pads in the next free bank. For a plain audio loop, use <b>Pattern .wav</b> (no drums in it).</p></div>
+    <div class="how wide" style="--c: var(--seq)"><h3>What the marks in the grid mean</h3>
+      <div class="marks"><span><i></i>plays as is</span><span><i>◀</i>reversed</span><span><i>▲</i>pitched up</span><span><i>▼</i>pitched down</span><span><i>3</i>roll of 3</span><span><i style="background:linear-gradient(90deg,#2f9bff 62%,#0e1118 62%);border:1px solid #2f9bff"></i>cut short</span><span><i style="background:#1b4f80"></i>quieter</span></div></div>
+  </div>
+  <div class="foot"><span>Sample Flipper · quick guide</span><span>4 / 4</span></div>
 </section>
 
 <script>
