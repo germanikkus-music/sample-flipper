@@ -248,7 +248,7 @@
     <div class="how wide" style="--c: var(--tempo)"><h3>Play along with MPC Desktop</h3>
       <div class="cols"><div><b>Set up once</b><ol><li>On the Mac, open <b>Audio MIDI Setup</b>, then Window → <b>Show MIDI Studio</b>.</li><li>Double-click <b>IAC Driver</b> and tick <b>Device is online</b>.</li><li>In the MPC’s Preferences → <b>MIDI / Sync</b>, set <b>Sync Output</b> to MIDI Clock, and turn on <b>Sync</b> next to the IAC Driver under Output Ports.</li></ol></div>
       <div><b>Every time</b><ol><li>Open the app and click it once (Chrome is silent until you do). Load a sample, tick <b>Follow MPC</b> in the beat panel, and untick <b>Drums with ▶ Play</b> if the MPC has the drums.</li><li>Press Play on the MPC. The pattern starts, stops and changes tempo with it.</li><li>To record, press <b>● Rec</b> first, then Play on the MPC.</li></ol></div></div>
-      <p class="tip">Chops sound late against the MPC? Set <b>Nudge</b> below 0. On the Launchpad (Drums mode), the bottom-left block plays your chops and the other three are free for the MPC. The MPC hears all four, so leave its pads A01–A16 empty.</p></div>
+      <p class="tip">Chops sound late against the MPC? Set <b>Nudge</b> below 0. With a Launchpad, the MPC hears every pad on channel 1 too. To split them, put Sample Flipper on the Launchpad’s Keys page, on channel 16 (steps in the README).</p></div>
   </div>
   <div class="foot"><span>Sample Flipper · quick guide</span><span>4 / 4</span></div>
 </section>
@@ -268,7 +268,7 @@
     { n: 8, c: 'nav', x: 607, y: 153, w: 127, h: 40, t: "Zoom − + Fit", d: "Zoom the waveform. Fit shows the whole sample again." },
     { n: 9, c: 'chop', x: 27, y: 198, w: 1126, h: 224, t: "Waveform", d: "Each shaded region is a chop; the flags are markers. Click a chop to hear it, drag a flag to move it." },
     { n: 10, c: 'nav', x: 26, y: 423, w: 1128, h: 63, t: "Overview + info", d: "The whole sample in miniature: click to jump there. Below: length, chops, and the selection in bars." },
-    { n: 11, c: 'pads', x: 26, y: 545, w: 575, h: 34, t: "MIDI · Launchpad · Full level", d: "Click MIDI once to play from a controller. Bottom left only leaves the Launchpad’s other blocks to the MPC." },
+    { n: 11, c: 'pads', x: 26, y: 545, w: 575, h: 34, t: "MIDI · Launchpad · Full level", d: "Click MIDI once to play from a controller. Launchpad picks which of its pads play your chops, so the rest can be the MPC’s." },
     { n: 12, c: 'pads', x: 81, y: 583, w: 466, h: 466, t: "16 pads", d: "One chop per pad, laid out like the MPC. Shows key, length and flips. Bank buttons appear above 16 chops." },
     { n: 13, c: 'flip', x: 633, y: 562, w: 521, h: 323, t: "Flip panel", d: "Changes the selected chop everywhere it plays: Reverse, Choke, Pitch, Gain, Fades." },
     { n: 14, c: 'flip', x: 633, y: 844, w: 301, h: 40, t: "Reset · Apply to all · Export chop", d: "Undo this chop’s flips, copy them to every chop, or save just this chop as a WAV." },

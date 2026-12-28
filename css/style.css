@@ -378,3 +378,7 @@ body.dragging .drop-overlay { display: flex; }
 #nudge { width: 66px; }
 .sync-info { font-size: 12px; color: var(--dim); }
 .sync-info.live { color: var(--cyan); }
+
+.midi-row { flex-wrap: wrap; }
+.midi-row #midiInfo { flex: 1 1 120px; }
+.midi-row select { min-height: 28px; padding: 3px 6px; font-size: 12px; }

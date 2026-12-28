@@ -7,14 +7,15 @@
 
   // Pads: notes on MIDI channel 10, or anything from a Launchpad. Note 36 is
   // pad A01, like the MPC. Every other channel is a keyboard.
-  // Returns null, { type: 'pad', pad, vel }, { type: 'key', semis, vel } or
+  // Returns null, { type: 'pad', pad, vel, lp (a Launchpad), ch }, { type: 'key', semis, vel } or
   // { type: 'play' | 'rec' }.
   SF.parseMidi = function (data, portName) {
     const kind = data[0] & 0xF0, ch = (data[0] & 0x0F) + 1;
     if (kind === 0x90 && data[2] > 0) {
       const vel = data[2] / 127;
-      if (ch === 10 || /launchpad|lpmini/i.test(portName)) {
-        return data[1] >= 36 && data[1] < 100 ? { type: 'pad', pad: data[1] - 36, vel: vel } : null;
+      const lp = /launchpad|lpmini/i.test(portName);
+      if (ch === 10 || lp) {
+        return data[1] >= 36 && data[1] < 100 ? { type: 'pad', pad: data[1] - 36, vel: vel, lp: lp, ch: ch } : null;
       }
       const semis = data[1] - 60; // middle C = as recorded
       return Math.abs(semis) <= 24 ? { type: 'key', semis: semis, vel: vel } : null;

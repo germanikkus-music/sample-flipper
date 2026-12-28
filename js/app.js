@@ -33,7 +33,7 @@
     voices: [],
     history: [],    // buffers before each Keep / Cut, for Undo
     audioId: '',    // changes whenever the audio does (for saving)
-    padLock: true,  // Launchpad: only its bottom-left 16 pads play here
+    launchpad: 'block', // which Launchpad pads play here: 'block' (bottom-left 16), 'all' or 'keys' (channel 16)
     fullLevel: false, // MIDI hits ignore how hard you play
   };
 
@@ -1119,11 +1119,27 @@
     if (ev.type === 'rec') { recButton(); return; }
     askForClick();
     const vel = S.fullLevel ? 1 : Math.max(0.15, Math.round(ev.vel * 100) / 100);
-    // 16-pad controllers follow the bank on screen. A Launchpad has 64 pads: its
-    // bottom-left 16 do the same, and the rest play here only with the lock off.
-    if (ev.type === 'pad' && ev.pad > 15 && S.padLock) return;
+    if (ev.lp) {
+      // Channel 16 means the Launchpad's Keys page was set up for this app.
+      if (ev.ch === 16 && S.launchpad !== 'keys') {
+        setLaunchpad('keys');
+        status('Launchpad: the Keys page now plays your chops. Its other pages are left to the MPC.', 'ok');
+      }
+      if (S.launchpad === 'keys') {
+        if (ev.ch === 16) hitPad(ev.pad, { vel: vel, ms: ms });
+        return;
+      }
+      if (S.launchpad === 'block' && ev.pad > 15) return;
+    }
+    // 16 pads follow the bank on screen; a Launchpad's other blocks are banks B to D.
     if (ev.type === 'pad') hitPad(ev.pad < 16 ? S.bank * 16 + ev.pad : ev.pad, { vel: vel, ms: ms });
     else hitPad(S.selected, { vel: vel, pitch: ev.semis, ms: ms });
+  }
+
+  function setLaunchpad(v) {
+    S.launchpad = v;
+    $('launchpad').value = v;
+    saveBeat();
   }
 
   function connectMidi() {
@@ -1379,7 +1395,7 @@
     try {
       localStorage.setItem('sf.beat', JSON.stringify({
         beatStyle: S.beatStyle, beatLevel: S.beatLevel, beatFills: S.beatFills, beatWithPlay: S.beatWithPlay,
-        warp: S.warp, tempo: S.tempo, tempoSet: S.tempoSet, padLock: S.padLock, sync: sync.on, nudge: sync.nudge,
+        warp: S.warp, tempo: S.tempo, tempoSet: S.tempoSet, launchpad: S.launchpad, sync: sync.on, nudge: sync.nudge,
       }));
     } catch (e) { /* private mode */ }
   }
@@ -1392,9 +1408,10 @@
     if (typeof p.beatFills === 'boolean') S.beatFills = p.beatFills;
     if (typeof p.beatWithPlay === 'boolean') S.beatWithPlay = p.beatWithPlay;
     if (['stretch', 'repitch', 'off'].indexOf(p.warp) >= 0) S.warp = p.warp;
-    if (typeof p.padLock === 'boolean') S.padLock = p.padLock;
+    if (['block', 'all', 'keys'].indexOf(p.launchpad) >= 0) S.launchpad = p.launchpad;
+    else if (p.padLock === false) S.launchpad = 'all';
     if (typeof p.nudge === 'number') sync.nudge = p.nudge;
-    $('padLock').checked = S.padLock;
+    $('launchpad').value = S.launchpad;
     $('nudge').value = sync.nudge;
     setSync(!!p.sync);
     if (p.tempoSet && p.tempo >= 40 && p.tempo <= 240) { S.tempo = p.tempo; S.tempoSet = true; }
@@ -2093,7 +2110,7 @@
 
   // Playing live.
   $('recBtn').addEventListener('click', recButton);
-  $('padLock').addEventListener('change', function (e) { S.padLock = e.target.checked; saveBeat(); });
+  $('launchpad').addEventListener('change', function (e) { setLaunchpad(e.target.value); e.target.blur(); });
   $('mpcSync').addEventListener('change', function (e) {
     setSync(e.target.checked);
     saveBeat();

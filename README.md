@@ -93,9 +93,23 @@ again. After that a double-click works.
    controller: pads (channel 10, note 36 up, or a Launchpad) play the pads,
    and keys play the selected pad at other pitches with middle C as recorded.
    After a reload, click the page once: Chrome keeps it silent until then.
-   With **Launchpad: bottom left only** on (the default), only the Launchpad's
-   bottom-left 16 pads play here, always the bank on screen, so the other
-   three blocks are free for MPC Desktop. Turn it off to reach all 64 chops.
+   **Launchpad** picks which of its pads play here:
+   - **Drums page, bottom left** (the default): only that 16-pad block, always
+     the bank on screen.
+   - **Drums page, all 64**: the four blocks are banks A (bottom left), B (top
+     left), C (bottom right) and D (top right).
+   - **Keys page only (ch 16)**: the Keys page is for Sample Flipper and the
+     other pages are left to MPC Desktop. The Keys page is a piano from the
+     factory, so swap it once in Novation Components (components.novationmusic.com):
+     make a custom mode for the Launchpad Mini MK3 with four **Drum Grids**
+     covering the 8×8, laid out and numbered like the Drums page (bottom left
+     starts at note 36, top left 52, bottom right 68, top right 84), set every
+     grid to **MIDI channel 16**, and send it to the Launchpad in place of
+     Keys. The app switches to this setting by itself when it hears channel 16.
+     In the MPC, turn off **Global** for the Launchpad (Preferences → MIDI /
+     Sync → Input Ports), leave **Track** on, and set the track's MIDI Input
+     Port to the Launchpad and its channel to 1.
+
    How hard you hit sets the step's volume unless **Full level** is on. On an
    MPK mini Plus the Play and Record buttons work too.
 8. **Beat**: a drum beat to play your chops against (the same drums as
