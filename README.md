@@ -92,6 +92,7 @@ again. After that a double-click works.
    to how it was. **MIDI** (above the pads, needs Chrome) connects a
    controller: pads (channel 10, note 36 up, or a Launchpad) play the pads,
    and keys play the selected pad at other pitches with middle C as recorded.
+   After a reload, click the page once: Chrome keeps it silent until then.
    With **Launchpad: bottom left only** on (the default), only the Launchpad's
    bottom-left 16 pads play here, always the bank on screen, so the other
    three blocks are free for MPC Desktop. Turn it off to reach all 64 chops.

@@ -1094,9 +1094,30 @@
     if (S.selected !== i) selectChop(i, false);
   }
 
+  // Chrome plays nothing on a page until it has been clicked or typed on, and
+  // hitting a MIDI pad doesn't count. Say so, or the pads just seem dead.
+  let silent = false;
+  function askForClick() {
+    if (silent || SF.getContext().state === 'running') return;
+    silent = true;
+    status('Your controller works, but Chrome keeps this page silent until you click it. Click anywhere on this page once.', 'error');
+  }
+  function wakeAudio() {
+    const ctx = SF.getContext();
+    if (!silent) return;
+    ctx.resume().then(function () {
+      if (!silent || ctx.state !== 'running') return;
+      silent = false;
+      status('Sound is on. Hit a pad.', 'ok');
+    });
+  }
+  window.addEventListener('pointerup', wakeAudio, true);
+  window.addEventListener('keydown', wakeAudio, true);
+
   function onMidi(ev, ms) {
     if (ev.type === 'play') { if (sync.on) return; if (chopCount()) seq.playing || seq.pending ? seqStop() : seqStart(); return; }
     if (ev.type === 'rec') { recButton(); return; }
+    askForClick();
     const vel = S.fullLevel ? 1 : Math.max(0.15, Math.round(ev.vel * 100) / 100);
     // 16-pad controllers follow the bank on screen. A Launchpad has 64 pads: its
     // bottom-left 16 do the same, and the rest play here only with the lock off.
@@ -1190,9 +1211,7 @@
     sync.now = true;
     seqStart();
     if (armed) { rec.on = true; renderTransport(); }
-    if (SF.getContext().state !== 'running') {
-      status('The MPC is playing, but Chrome keeps this page silent until you click it once. Click anywhere here, then press Play on the MPC again.', 'error');
-    }
+    askForClick();
   }
 
   function syncStop() {
